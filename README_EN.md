@@ -383,6 +383,29 @@ SSH remote command execution / file transfer MCP Server. Pass an SSH config Host
 
 Reads `~/.ssh/config` by default, or pass `-config`. `Include` is supported.
 
+**Built-in high-risk command blocking (applies to `runsshcommand_via_ssh` only):**
+
+A command is rejected when its first word matches the list below — 62 commands in total (path prefixes are stripped, so `/bin/rm` counts as `rm`; matching is case-insensitive):
+
+| Category | Commands |
+|----------|----------|
+| File deletion | `rm` `rmdir` `unlink` `shred` `truncate` |
+| Disk / formatting | `dd` `mkfs` `mke2fs` `mkfs.ext4` `mkfs.xfs` `mkfs.btrfs` |
+| Shutdown / reboot | `shutdown` `reboot` `halt` `poweroff` `init` |
+| Process management | `kill` `killall` `pkill` `pkillall` |
+| Privilege / sudoers | `sudo` `su` `doas` `visudo` |
+| Users / groups | `passwd` `chpasswd` `useradd` `usermod` `userdel` `groupadd` `groupmod` `groupdel` |
+| Permissions / attributes | `chmod` `chown` `chattr` `setfacl` |
+| Mount / swap | `mount` `umount` `swapon` `swapoff` |
+| Firewall / network tools | `iptables` `nftables` `ufw` `firewall-cmd` `nc` `ncat` `socat` |
+| Scheduled tasks | `crontab` `at` |
+| Service management | `systemctl` `service` |
+| Download / file transfer | `wget` `curl` `ftp` `scp` `rsync` |
+| Shell builtins | `eval` `exec` `source` |
+| Background / sessions | `nohup` `screen` `tmux` |
+
+In addition, shell substitution syntax anywhere in the command — `` ` ``, `$(`, `${` — is also rejected. Blocked calls return an error explaining why, e.g. `command "rm" is blocked for security reasons`, `command contains dangerous shell "$("`.
+
 ```bash
 sshtool
 # or

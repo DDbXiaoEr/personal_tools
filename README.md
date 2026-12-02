@@ -383,6 +383,29 @@ SSH 远程命令执行 / 文件传输 MCP Server。调用时传入 SSH config �
 
 默认读取 `~/.ssh/config`，也可用 `-config` 指定其它文件。支持 `Include`。
 
+**内置高危命令拦截（仅作用于 `runsshcommand_via_ssh`）：**
+
+命令首词命中下面清单即被拒绝，共 62 个（会剥掉路径前缀，如 `/bin/rm` 等同 `rm`；大小写不敏感）：
+
+| 分类 | 命令 |
+|------|------|
+| 文件删除 | `rm` `rmdir` `unlink` `shred` `truncate` |
+| 磁盘 / 格式化 | `dd` `mkfs` `mke2fs` `mkfs.ext4` `mkfs.xfs` `mkfs.btrfs` |
+| 关机 / 重启 | `shutdown` `reboot` `halt` `poweroff` `init` |
+| 进程管理 | `kill` `killall` `pkill` `pkillall` |
+| 提权 / sudoers | `sudo` `su` `doas` `visudo` |
+| 用户 / 用户组 | `passwd` `chpasswd` `useradd` `usermod` `userdel` `groupadd` `groupmod` `groupdel` |
+| 权限 / 属性 | `chmod` `chown` `chattr` `setfacl` |
+| 挂载 / 交换分区 | `mount` `umount` `swapon` `swapoff` |
+| 防火墙 / 网络工具 | `iptables` `nftables` `ufw` `firewall-cmd` `nc` `ncat` `socat` |
+| 计划任务 | `crontab` `at` |
+| 服务管理 | `systemctl` `service` |
+| 下载 / 文件传输 | `wget` `curl` `ftp` `scp` `rsync` |
+| Shell 内建 | `eval` `exec` `source` |
+| 后台 / 会话 | `nohup` `screen` `tmux` |
+
+另外，命令任意位置包含 shell 替换语法 `` ` ``、`$(`、`${` 也会被拒绝。命中时返回错误并说明原因，例如 `command "rm" is blocked for security reasons`、`command contains dangerous shell "$("`。
+
 ```bash
 sshtool
 # 或
