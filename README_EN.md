@@ -55,7 +55,7 @@ sshman -file ~/.ssh/config
 | `c` | Clone the current host; alias gets a numeric suffix |
 | `T` | Save the current host as a template |
 | `enter` / `e` | Edit the selected item (host or template) |
-| `d` | Delete (confirm) |
+| `d` | Delete (press twice, or `y` to confirm) |
 | `s` | Save to file |
 | `q` | Quit |
 

@@ -467,7 +467,14 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	confirmMode := m.mode
-	if msg.String() == "y" || msg.String() == "Y" {
+	key := msg.String()
+	confirmed := key == "y" || key == "Y"
+	if confirmMode == modeConfirmDelete || confirmMode == modeConfirmDeleteTemplate {
+		if key == "d" || key == "delete" || key == "backspace" {
+			confirmed = true
+		}
+	}
+	if confirmed {
 		switch confirmMode {
 		case modeConfirmQuit:
 			return m, tea.Quit
@@ -716,13 +723,13 @@ func (m model) View() string {
 	case modeConfirmDelete:
 		base := m.listView()
 		if index, ok := m.selectedHost(); ok {
-			return base + "\n\n" + errStyle.Render(fmt.Sprintf("确定删除 %q ? (y/n)", m.cfg.Hosts[index].Name))
+			return base + "\n\n" + errStyle.Render(fmt.Sprintf("确定删除 %q ? 再按 d 或 y 确认，其他键取消", m.cfg.Hosts[index].Name))
 		}
 		return base
 	case modeConfirmDeleteTemplate:
 		base := m.listView()
 		if index, ok := m.selectedTemplate(); ok {
-			return base + "\n\n" + errStyle.Render(fmt.Sprintf("确定删除模板 %q ? (y/n)", m.cfg.Templates[index].Name))
+			return base + "\n\n" + errStyle.Render(fmt.Sprintf("确定删除模板 %q ? 再按 d 或 y 确认，其他键取消", m.cfg.Templates[index].Name))
 		}
 		return base
 	case modeConfirmQuit:
@@ -837,7 +844,7 @@ func (m model) listView() string {
 	}
 	b.WriteString(helpStyle.Render("a 新增 · n 新建模板 · t 模板主机 · T 存为模板 · A 批量 · c 复制"))
 	b.WriteString("\n")
-	b.WriteString(helpStyle.Render("↑/↓ 选择 · enter/e 编辑 · d 删除 · s 保存 · q 退出"))
+	b.WriteString(helpStyle.Render("↑/↓ 选择 · enter/e 编辑 · 连按 d 删除 · s 保存 · q 退出"))
 	return b.String()
 }
 
