@@ -2,7 +2,7 @@
 
 [中文](README.md)
 
-A collection of personal CLI and MCP tools for daily development and operations. Built to fit my own habits and make things more convenient to operate — not intended to boost productivity.
+A collection of personal CLI and MCP tools for daily development and operations. Built to fit my own habits and make things more convenient to use.
 
 ## Project Structure
 
