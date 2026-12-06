@@ -424,6 +424,28 @@ Host web
 
 Then call tools with `hostname=web`.
 
+**Operation log (optional):**
+
+Pass `-logdir` to enable it; nothing is logged when omitted:
+
+```bash
+sshtool -logdir ~/.local/state/ssh-mcp/logs
+```
+
+Each Host alias gets its own `<alias>.log` file (unsafe characters in the alias become `_`). Entries are appended in chronological order, one record per line, fields separated by tabs:
+
+```
+2026-12-06 12:34:56 +0800	web	runsshcommand	deploy@10.0.0.1:2222	cmd=uptime	exit=0
+2026-12-06 12:35:10 +0800	web	uploadfile	deploy@10.0.0.1:2222	local=/tmp/src	remote=/srv/src	bytes=2048	files=3
+2026-12-06 12:35:40 +0800	web	downloadfile	deploy@10.0.0.1:2222	local=/tmp/dst	remote=/srv/dst	error=remote file not found
+```
+
+- Columns: time, Host alias, action, target (`user@host:port`), then extra details
+- Commands record `cmd` and `exit`; blocked or failed calls include `error`
+- Transfers record `local` and `remote` (the actual destination on success), plus `bytes` / `files` / `skipped`
+- Tabs and newlines inside commands are escaped as `\t` / `\n`, so one record stays on one line
+- The log directory is created with mode `0700`; log files use `0600`
+
 **Available Tools:**
 - `runsshcommand_via_ssh` - Execute commands on remote hosts
 - `uploadfile_via_ssh` - Upload a local file or directory over SFTP (directories are recursive)

@@ -424,6 +424,28 @@ Host web
 
 之后工具只需传 `hostname=web`。
 
+**操作日志（可选）：**
+
+传 `-logdir` 开启操作日志，省略则不记录：
+
+```bash
+sshtool -logdir ~/.local/state/ssh-mcp/logs
+```
+
+每个 Host 别名一个 `<别名>.log` 文件（别名中不安全的字符替换为 `_`），按时间顺序追加，一行一条记录，字段用 Tab 分隔：
+
+```
+2026-12-06 12:34:56 +0800	web	runsshcommand	deploy@10.0.0.1:2222	cmd=uptime	exit=0
+2026-12-06 12:35:10 +0800	web	uploadfile	deploy@10.0.0.1:2222	local=/tmp/src	remote=/srv/src	bytes=2048	files=3
+2026-12-06 12:35:40 +0800	web	downloadfile	deploy@10.0.0.1:2222	local=/tmp/dst	remote=/srv/dst	error=remote file not found
+```
+
+- 列依次为：时间、Host 别名、操作、目标（`user@host:port`）、其余明细
+- 命令记录 `cmd` 和 `exit`，被拦截或执行失败时附带 `error`
+- 文件传输记录 `local`、`remote`（成功时为实际落盘路径），以及 `bytes` / `files` / `skipped`
+- 命令里的制表符、换行会转义成 `\t`、`\n`，保证一条记录一行
+- 日志目录权限 `0700`，日志文件权限 `0600`
+
 **可用工具：**
 - `runsshcommand_via_ssh` - 在远程主机执行命令
 - `uploadfile_via_ssh` - 通过 SFTP 上传本地文件或目录（目录自动递归）

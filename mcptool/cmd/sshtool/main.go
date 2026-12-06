@@ -24,6 +24,7 @@ var sshConfigFile = &sshConfig{}
 
 func main() {
 	configPath := flag.String("config", "", "Path to SSH config file (default: ~/.ssh/config)")
+	logDir := flag.String("logdir", "", "Directory for per-host operation logs (default: disabled)")
 	flag.Parse()
 
 	cfg, err := loadSSHConfig(*configPath)
@@ -31,6 +32,14 @@ func main() {
 		log.Fatalf("failed to load ssh config: %v", err)
 	}
 	sshConfigFile = cfg
+
+	if strings.TrimSpace(*logDir) != "" {
+		logger, err := newAuditLogger(*logDir)
+		if err != nil {
+			log.Fatalf("failed to init operation log: %v", err)
+		}
+		auditLog = logger
+	}
 
 	s := server.NewMCPServer(
 		"ssh-mcp",
@@ -159,8 +168,11 @@ func sshExecHandler(ctx context.Context, request mcp.CallToolRequest) (*mcp.Call
 	if strings.TrimSpace(command) == "" {
 		return mcp.NewToolResultError("hostname and command are required"), nil
 	}
+	hostArg, _ := argString(args, "hostname")
 	if isHighRisk(command) {
-		return mcp.NewToolResultError(highRiskReason(command)), nil
+		reason := highRiskReason(command)
+		auditLog.logBlockedCommand(hostArg, command, reason)
+		return mcp.NewToolResultError(reason), nil
 	}
 
 	cfg, errMsg := parseSSHConn(args)
@@ -173,13 +185,16 @@ func sshExecHandler(ctx context.Context, request mcp.CallToolRequest) (*mcp.Call
 
 	client, err := dialSSH(cfg)
 	if err != nil {
+		auditLog.logCommand(cfg, command, -1, err.Error())
 		return mcp.NewToolResultError(err.Error()), nil
 	}
 	defer client.Close()
 
 	session, err := client.NewSession()
 	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("failed to create session: %v", err)), nil
+		err = fmt.Errorf("failed to create session: %w", err)
+		auditLog.logCommand(cfg, command, -1, err.Error())
+		return mcp.NewToolResultError(err.Error()), nil
 	}
 	defer session.Close()
 
@@ -198,9 +213,12 @@ func sshExecHandler(ctx context.Context, request mcp.CallToolRequest) (*mcp.Call
 		if exitErr, ok := err.(*ssh.ExitError); ok {
 			result.ExitCode = exitErr.ExitStatus()
 		} else {
+			auditLog.logCommand(cfg, command, -1, err.Error())
 			return mcp.NewToolResultError(fmt.Sprintf("command execution failed: %v", err)), nil
 		}
 	}
+
+	auditLog.logCommand(cfg, command, result.ExitCode, "")
 
 	jsonBytes, _ := json.Marshal(result)
 	return mcp.NewToolResultText(string(jsonBytes)), nil
@@ -232,15 +250,25 @@ func sshTransferHandler(request mcp.CallToolRequest, upload bool) (*mcp.CallTool
 
 	overwrite := request.GetBool("overwrite", false)
 	createDirs := request.GetBool("create_dirs", false)
+	action := "download"
+	if upload {
+		action = "upload"
+	}
+	localForLog := localPath
+	if expanded, err := expandLocalPath(localPath); err == nil {
+		localForLog = expanded
+	}
 
 	client, err := dialSSH(cfg)
 	if err != nil {
+		auditLog.logTransfer(cfg, action, localForLog, remotePath, nil, err.Error())
 		return mcp.NewToolResultError(err.Error()), nil
 	}
 	defer client.Close()
 
 	sftpClient, err := newSFTPClient(client)
 	if err != nil {
+		auditLog.logTransfer(cfg, action, localForLog, remotePath, nil, err.Error())
 		return mcp.NewToolResultError(err.Error()), nil
 	}
 	defer sftpClient.Close()
@@ -252,7 +280,9 @@ func sshTransferHandler(request mcp.CallToolRequest, upload bool) (*mcp.CallTool
 		result, err = downloadPath(sftpClient, localPath, remotePath, overwrite, createDirs)
 	}
 	if err != nil {
+		auditLog.logTransfer(cfg, action, localForLog, remotePath, nil, err.Error())
 		return mcp.NewToolResultError(err.Error()), nil
 	}
+	auditLog.logTransfer(cfg, action, result.LocalPath, result.RemotePath, &result, "")
 	return mcp.NewToolResultText(marshalResult(result)), nil
 }
