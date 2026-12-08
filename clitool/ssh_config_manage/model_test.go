@@ -179,3 +179,118 @@ func TestEditHostMovesGroup(t *testing.T) {
 		t.Fatalf("cursor = %d kind = %v", final.cursor, rows[final.cursor].kind)
 	}
 }
+
+func keyRunes(r rune) tea.KeyMsg {
+	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}
+}
+
+func TestGroupSelectPreselectsHostAndMoves(t *testing.T) {
+	m := debugModel()
+	m.moveCursor(3)
+	m2, _ := m.updateList(keyRunes('m'))
+	got := m2.(model)
+	if got.mode != modeGroupSelect || !got.groupSel[0] || len(got.groupSel) != 1 {
+		t.Fatalf("mode = %v sel = %v", got.mode, got.groupSel)
+	}
+	m3, _ := got.updateGroupSelect(keyRunes('a'))
+	got = m3.(model)
+	if len(got.groupSel) != 4 {
+		t.Fatalf("select all got %v", got.groupSel)
+	}
+	m3, _ = got.updateGroupSelect(tea.KeyMsg{Type: tea.KeyEnter})
+	got = m3.(model)
+	if got.mode != modeGroupPick || len(got.groupTarget) != 4 {
+		t.Fatalf("mode = %v target = %v", got.mode, got.groupTarget)
+	}
+	entries := got.groupPickEntries()
+	if entries[len(entries)-2] != groupNewEntry || entries[len(entries)-1] != sshconfig.GroupUngrouped {
+		t.Fatalf("entries = %v", entries)
+	}
+	got.groupPickCursor = 0
+	m4, _ := got.updateGroupPick(tea.KeyMsg{Type: tea.KeyEnter})
+	final := m4.(model)
+	if final.mode != modeList || !final.dirty {
+		t.Fatalf("mode = %v dirty = %v", final.mode, final.dirty)
+	}
+	for _, h := range final.cfg.Hosts {
+		if h.Group != "prod" {
+			t.Fatalf("host %s group = %q", h.Name, h.Group)
+		}
+	}
+	if !strings.Contains(strings.Join([]string{final.msg}, " "), "prod") {
+		t.Fatalf("msg = %q", final.msg)
+	}
+}
+
+func TestGroupMoveToNewGroup(t *testing.T) {
+	m := debugModel()
+	m.moveCursor(3)
+	m2, _ := m.updateList(keyRunes('m'))
+	got := m2.(model)
+	m3, _ := got.updateGroupSelect(tea.KeyMsg{Type: tea.KeyEnter})
+	got = m3.(model)
+	got.groupPickCursor = len(got.groupPickEntries()) - 2
+	m4, _ := got.updateGroupPick(tea.KeyMsg{Type: tea.KeyEnter})
+	got = m4.(model)
+	if got.mode != modeGroupNew {
+		t.Fatalf("mode = %v", got.mode)
+	}
+	got.groupNewInput.SetValue("staging")
+	m5, _ := got.updateGroupNew(tea.KeyMsg{Type: tea.KeyEnter})
+	final := m5.(model)
+	if final.mode != modeList || final.cfg.Hosts[0].Group != "staging" || !final.dirty {
+		t.Fatalf("mode = %v group = %q dirty = %v", final.mode, final.cfg.Hosts[0].Group, final.dirty)
+	}
+	if final.listRows()[final.cursor].kind != rowHost || final.listRows()[final.cursor].hostIdx != 0 {
+		t.Fatal("cursor should stay on moved host")
+	}
+}
+
+func TestGroupMoveToUngrouped(t *testing.T) {
+	m := debugModel()
+	m.moveCursor(3)
+	m2, _ := m.updateList(keyRunes('m'))
+	got := m2.(model)
+	m3, _ := got.updateGroupSelect(tea.KeyMsg{Type: tea.KeyEnter})
+	got = m3.(model)
+	got.groupPickCursor = len(got.groupPickEntries()) - 1
+	m4, _ := got.updateGroupPick(tea.KeyMsg{Type: tea.KeyEnter})
+	final := m4.(model)
+	if final.mode != modeList || final.cfg.Hosts[0].Group != "" {
+		t.Fatalf("mode = %v group = %q", final.mode, final.cfg.Hosts[0].Group)
+	}
+}
+
+func TestGroupSelectFromGroupRowPreselectsWholeGroup(t *testing.T) {
+	m := debugModel()
+	m.moveCursor(1)
+	if !m.cursorOnGroup() {
+		t.Fatalf("kind = %v", m.listRows()[m.cursor].kind)
+	}
+	m2, _ := m.updateList(keyRunes('m'))
+	got := m2.(model)
+	if got.mode != modeGroupSelect || len(got.groupSel) != 2 || !got.groupSel[0] || !got.groupSel[1] {
+		t.Fatalf("mode = %v sel = %v", got.mode, got.groupSel)
+	}
+	m3, _ := got.updateGroupSelect(tea.KeyMsg{Type: tea.KeyEnter})
+	got = m3.(model)
+	if len(got.groupTarget) != 2 {
+		t.Fatalf("target = %v", got.groupTarget)
+	}
+}
+
+func TestGroupSelectEmptyBlocksWithHint(t *testing.T) {
+	m := debugModel()
+	m.moveCursor(3)
+	m2, _ := m.updateList(keyRunes('m'))
+	got := m2.(model)
+	got.groupSel = map[int]bool{}
+	m3, _ := got.updateGroupSelect(tea.KeyMsg{Type: tea.KeyEnter})
+	got = m3.(model)
+	if got.mode != modeGroupSelect || got.msg == "" {
+		t.Fatalf("mode = %v msg = %q", got.mode, got.msg)
+	}
+	if got.groupNewView() == "" || got.groupPickView() == "" || got.groupSelectView() == "" {
+		t.Fatal("views should render")
+	}
+}

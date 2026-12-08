@@ -54,6 +54,7 @@ sshman -file ~/.ssh/config
 | `A` | Bulk add (shared User/Port/key + one host per line) |
 | `c` | Clone the current host; alias gets a numeric suffix |
 | `T` | Save the current host as a template |
+| `m` | Move hosts to a group (select hosts → pick a group; multi-select and new groups supported) |
 | `enter` / `e` | Edit the selected item (host or template) |
 | `space` / `z` | Collapse/expand the current group |
 | `d` | Delete (press twice, or `y` to confirm) |
@@ -63,6 +64,8 @@ sshman -file ~/.ssh/config
 Bulk line format: `alias [hostname [user [port]]]`. A single field is used as both alias and HostName. Shared options apply to every host; per-line User/Port override them.
 
 Host groups: annotate hosts in the ssh config with `# group: name` comments (Chinese `# 分组：名称` also works). A marker applies to all following hosts until the next group marker, and the Group field in the form can set or change it. The main list shows `▾ group (count)` rows; press `space` or `z` to collapse/expand (`enter` also works when the cursor is on a group row). Hosts without a group fall under 未分组 (ungrouped). When no host has a group, the list stays flat as before. Saving keeps host order and only writes `# group:` markers where the group changes, so ssh match precedence is unaffected.
+
+Moving existing hosts into a group: press `m` on a host row to open the selection screen (the current host is preselected; `space` toggles, `a` selects all or clears). Pressing `m` on a group row preselects that whole group. Then press `enter` and pick the target group (an existing group, `＋ 新建分组…`, or 未分组 to remove from any group). The change stays in memory until you save with `s`. After moving, the cursor rests on the last moved host.
 
 Templates contain User, Port, and IdentityFile, and live in special comment lines inside the ssh config file (`# sshman-template: <name>\t<User>\t<Port>\t<IdentityFile>`) so ssh ignores them. The main list marks templates with `◆` and hosts with `●`, and templates are viewable/editable directly under the `── 模板 ──` group. `n` creates a template, `T` saves the current host as a template, and `t` creates a host from a template: pick a template, then just fill in HostName (IP or hostname); a blank alias falls back to HostName.
 

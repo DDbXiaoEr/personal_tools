@@ -19,6 +19,9 @@ const (
 	modeBulk
 	modeTemplateForm
 	modeTemplatePick
+	modeGroupSelect
+	modeGroupPick
+	modeGroupNew
 	modeConfirmDelete
 	modeConfirmDeleteTemplate
 	modeConfirmQuit
@@ -53,6 +56,12 @@ type model struct {
 	templateEditing int
 	pickCursor      int
 
+	groupSel        map[int]bool
+	groupHostCursor int
+	groupTarget     []int
+	groupPickCursor int
+	groupNewInput   textinput.Model
+
 	width  int
 	height int
 }
@@ -67,6 +76,10 @@ func newModel(path string, cfg *sshconfig.Config) model {
 	m.bulkHosts.Placeholder = "每行一台，例如：\nweb-1 10.0.0.1\nweb-2 10.0.0.2 root 22\n10.0.0.3"
 	m.bulkHosts.ShowLineNumbers = false
 	m.bulkHosts.SetHeight(8)
+	m.groupNewInput = textinput.New()
+	m.groupNewInput.Placeholder = "例如：prod"
+	m.groupNewInput.Prompt = ""
+	m.groupNewInput.CharLimit = 64
 	m.clampCursor()
 	return m
 }
@@ -348,6 +361,76 @@ func (m *model) toggleGroup() {
 	m.clampCursor()
 }
 
+const groupNewEntry = "＋ 新建分组…"
+
+func (m *model) startGroupSelect() {
+	m.groupSel = map[int]bool{}
+	rows := m.listRows()
+	if m.cursor >= 0 && m.cursor < len(rows) {
+		row := rows[m.cursor]
+		if row.kind == rowHost {
+			m.groupSel[row.hostIdx] = true
+		} else if row.kind == rowGroup {
+			g := row.name
+			if g == sshconfig.GroupUngrouped {
+				g = ""
+			}
+			for i, h := range m.cfg.Hosts {
+				if h.Group == g {
+					m.groupSel[i] = true
+				}
+			}
+		}
+	}
+	m.groupHostCursor = 0
+	m.mode = modeGroupSelect
+	m.msg = ""
+	m.isErr = false
+}
+
+func (m model) groupPickEntries() []string {
+	entries := append([]string{}, m.cfg.Groups()...)
+	return append(entries, groupNewEntry, sshconfig.GroupUngrouped)
+}
+
+func (m *model) confirmGroupPick(index int) {
+	entries := m.groupPickEntries()
+	if index < 0 || index >= len(entries) {
+		return
+	}
+	name := entries[index]
+	if name == groupNewEntry {
+		m.mode = modeGroupNew
+		m.groupNewInput.SetValue("")
+		m.groupNewInput.Focus()
+		m.msg = ""
+		m.isErr = false
+		return
+	}
+	m.applyGroupMove(name)
+}
+
+func (m *model) applyGroupMove(group string) {
+	group = normalizeGroupName(strings.TrimSpace(group))
+	for _, idx := range m.groupTarget {
+		if idx >= 0 && idx < len(m.cfg.Hosts) {
+			m.cfg.Hosts[idx].Group = group
+		}
+	}
+	count := len(m.groupTarget)
+	if count > 0 {
+		m.selectHost(m.groupTarget[count-1])
+	}
+	m.dirty = true
+	m.mode = modeList
+	if group == "" {
+		m.msg = fmt.Sprintf("已将 %d 台主机移出分组，按 s 保存到文件", count)
+	} else {
+		m.msg = fmt.Sprintf("已将 %d 台主机移至分组 %s，按 s 保存到文件", count, group)
+	}
+	m.isErr = false
+}
+
 func (m model) selectedTemplate() (int, bool) {
 	rows := m.listRows()
 	if m.cursor >= 0 && m.cursor < len(rows) && rows[m.cursor].kind == rowTemplate {
@@ -566,6 +649,12 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateTemplateForm(msg)
 		case modeTemplatePick:
 			return m.updateTemplatePick(msg)
+		case modeGroupSelect:
+			return m.updateGroupSelect(msg)
+		case modeGroupPick:
+			return m.updateGroupPick(msg)
+		case modeGroupNew:
+			return m.updateGroupNew(msg)
 		case modeConfirmDelete, modeConfirmDeleteTemplate, modeConfirmQuit:
 			return m.updateConfirm(msg)
 		}
@@ -635,6 +724,14 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.msg = ""
 		m.loadBulkForm()
 		return m, textinput.Blink
+	case "m":
+		if len(m.cfg.Hosts) == 0 {
+			m.msg = "暂无主机，按 'a' 新增"
+			m.isErr = false
+			return m, nil
+		}
+		m.startGroupSelect()
+		return m, nil
 	case "enter", "e":
 		if m.cursorOnGroup() {
 			m.toggleGroup()
@@ -870,6 +967,111 @@ func (m model) updateTemplatePick(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+func (m model) updateGroupSelect(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	total := len(m.cfg.Hosts)
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.mode = modeList
+	case "up", "k":
+		if m.groupHostCursor > 0 {
+			m.groupHostCursor--
+		}
+	case "down", "j":
+		if m.groupHostCursor < total-1 {
+			m.groupHostCursor++
+		}
+	case "g", "home":
+		m.groupHostCursor = 0
+	case "G", "end":
+		if total > 0 {
+			m.groupHostCursor = total - 1
+		}
+	case " ", "space":
+		if m.groupSel[m.groupHostCursor] {
+			delete(m.groupSel, m.groupHostCursor)
+		} else {
+			m.groupSel[m.groupHostCursor] = true
+		}
+	case "a":
+		if len(m.groupSel) == total {
+			m.groupSel = map[int]bool{}
+		} else {
+			for i := 0; i < total; i++ {
+				m.groupSel[i] = true
+			}
+		}
+	case "enter":
+		m.groupTarget = nil
+		for i := 0; i < total; i++ {
+			if m.groupSel[i] {
+				m.groupTarget = append(m.groupTarget, i)
+			}
+		}
+		if len(m.groupTarget) == 0 {
+			m.msg = "请先用 space 勾选要移动的主机"
+			m.isErr = false
+			return m, nil
+		}
+		m.groupPickCursor = 0
+		m.mode = modeGroupPick
+		m.msg = ""
+	}
+	return m, nil
+}
+
+func (m model) updateGroupPick(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	total := len(m.groupPickEntries())
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.mode = modeList
+	case "up", "k":
+		if m.groupPickCursor > 0 {
+			m.groupPickCursor--
+		}
+	case "down", "j":
+		if m.groupPickCursor < total-1 {
+			m.groupPickCursor++
+		}
+	case "g", "home":
+		m.groupPickCursor = 0
+	case "G", "end":
+		if total > 0 {
+			m.groupPickCursor = total - 1
+		}
+	case "enter":
+		m.confirmGroupPick(m.groupPickCursor)
+	}
+	return m, nil
+}
+
+func (m model) updateGroupNew(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	switch msg.String() {
+	case "ctrl+c":
+		return m, tea.Quit
+	case "esc":
+		m.groupNewInput.Blur()
+		m.mode = modeGroupPick
+		return m, nil
+	case "enter":
+		name := strings.TrimSpace(m.groupNewInput.Value())
+		if name == "" {
+			m.msg = "分组名不能为空"
+			m.isErr = true
+			return m, nil
+		}
+		m.applyGroupMove(name)
+		return m, nil
+	}
+	m.groupNewInput.Focus()
+	var cmd tea.Cmd
+	m.groupNewInput, cmd = m.groupNewInput.Update(msg)
+	return m, cmd
+}
+
 func (m *model) submitBulk() error {
 	entries, err := sshconfig.ParseBulkLines(m.bulkHosts.Value())
 	if err != nil {
@@ -925,6 +1127,12 @@ func (m model) View() string {
 		return m.templateFormView()
 	case modeTemplatePick:
 		return m.templatePickView()
+	case modeGroupSelect:
+		return m.groupSelectView()
+	case modeGroupPick:
+		return m.groupPickView()
+	case modeGroupNew:
+		return m.groupNewView()
 	case modeConfirmDelete:
 		base := m.listView()
 		if index, ok := m.selectedHost(); ok {
@@ -1010,9 +1218,120 @@ func (m model) listView() string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("a 新增 · n 新建模板 · t 模板主机 · T 存为模板 · A 批量 · c 复制"))
+	b.WriteString(helpStyle.Render("a 新增 · n 新建模板 · t 模板主机 · T 存为模板 · A 批量 · c 复制 · m 移动分组"))
 	b.WriteString("\n")
 	b.WriteString(helpStyle.Render("↑/↓ 选择 · space/z 折叠或展开分组 · enter/e 编辑 · 连按 d 删除 · s 保存 · q 退出"))
+	return b.String()
+}
+
+func (m model) groupSelectView() string {
+	var b strings.Builder
+	b.WriteString(titleStyle.Render("移动主机到分组"))
+	b.WriteString("\n\n")
+	b.WriteString(dimStyle.Render(fmt.Sprintf("已选 %d / %d 台，space 勾选或取消，选好后按 enter 选择目标分组。", len(m.groupSel), len(m.cfg.Hosts))))
+	b.WriteString("\n\n")
+
+	total := len(m.cfg.Hosts)
+	visible := m.height - 10
+	if visible < 3 {
+		visible = 3
+	}
+	start := 0
+	if m.groupHostCursor >= visible {
+		start = m.groupHostCursor - visible + 1
+	}
+	end := start + visible
+	if end > total {
+		end = total
+	}
+	for i := start; i < end; i++ {
+		mark := "[ ]"
+		if m.groupSel[i] {
+			mark = "[x]"
+		}
+		line := fmt.Sprintf("%s ● %-20s %s", mark, m.cfg.Hosts[i].Name, hostDetail(m.cfg.Hosts[i]))
+		if i == m.groupHostCursor {
+			b.WriteString(selectedStyle.Render("› " + line))
+		} else {
+			b.WriteString("  " + line)
+		}
+		b.WriteString("\n")
+	}
+
+	b.WriteString("\n")
+	if m.msg != "" {
+		if m.isErr {
+			b.WriteString(errStyle.Render(m.msg))
+		} else {
+			b.WriteString(okStyle.Render(m.msg))
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString(helpStyle.Render("↑/↓ 选择 · space 勾选 · a 全选/清空 · enter 下一步 · esc 取消"))
+	return b.String()
+}
+
+func (m model) groupPickView() string {
+	var b strings.Builder
+	b.WriteString(titleStyle.Render("移动到分组"))
+	b.WriteString("\n\n")
+	b.WriteString(dimStyle.Render(fmt.Sprintf("将已选 %d 台主机移动到所选分组。", len(m.groupTarget))))
+	b.WriteString("\n\n")
+
+	entries := m.groupPickEntries()
+	visible := m.height - 10
+	if visible < 3 {
+		visible = 3
+	}
+	start := 0
+	if m.groupPickCursor >= visible {
+		start = m.groupPickCursor - visible + 1
+	}
+	end := start + visible
+	if end > len(entries) {
+		end = len(entries)
+	}
+	for i := start; i < end; i++ {
+		text := entries[i]
+		if text == sshconfig.GroupUngrouped {
+			text = "未分组（移出分组）"
+		}
+		if i == m.groupPickCursor {
+			b.WriteString(selectedStyle.Render("› " + text))
+		} else {
+			b.WriteString("  ")
+			if text == groupNewEntry {
+				b.WriteString(okStyle.Render(text))
+			} else {
+				b.WriteString(catStyle.Render(text))
+			}
+		}
+		b.WriteString("\n")
+	}
+
+	b.WriteString("\n")
+	if m.msg != "" && m.isErr {
+		b.WriteString(errStyle.Render(m.msg))
+		b.WriteString("\n")
+	}
+	b.WriteString(helpStyle.Render("↑/↓ 选择 · enter 确认 · esc 取消"))
+	return b.String()
+}
+
+func (m model) groupNewView() string {
+	var b strings.Builder
+	b.WriteString(titleStyle.Render("新建分组"))
+	b.WriteString("\n\n")
+	b.WriteString(dimStyle.Render(fmt.Sprintf("为已选 %d 台主机创建新分组；与现有分组同名会并入该分组。", len(m.groupTarget))))
+	b.WriteString("\n\n")
+	b.WriteString(labelStyle.Render("分组名"))
+	b.WriteString(m.groupNewInput.View())
+	b.WriteString("\n\n")
+	if m.msg != "" && m.isErr {
+		b.WriteString(errStyle.Render(m.msg))
+		b.WriteString("\n")
+	}
+	b.WriteString(helpStyle.Render("enter 确认 · esc 返回"))
 	return b.String()
 }
 
