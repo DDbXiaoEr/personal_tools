@@ -69,7 +69,7 @@ Moving existing hosts into a group: press `m` on a host row to open the selectio
 
 Templates contain User, Port, and IdentityFile, and live in special comment lines inside the ssh config file (`# sshman-template: <name>\t<User>\t<Port>\t<IdentityFile>`) so ssh ignores them. The main list marks templates with `◆` and hosts with `●`, and templates are viewable/editable directly under the `── 模板 ──` group. `n` creates a template, `T` saves the current host as a template, and `t` creates a host from a template: pick a template, then just fill in HostName (IP or hostname); a blank alias falls back to HostName.
 
-In forms, `tab` moves fields, `ctrl+s` applies to memory, `esc` cancels. Disk write happens only on save.
+In forms, `tab` moves fields, `ctrl+s` applies to memory, `esc` cancels. Disk write happens only on save. When the 分组 (group) field is focused, `←` / `→` cycle through existing groups (未分组 last); typing a new name creates that group.
 
 ### viewcsv_xlsx
 

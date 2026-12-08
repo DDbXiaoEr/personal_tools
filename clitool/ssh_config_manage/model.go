@@ -94,7 +94,7 @@ func (m *model) newInputs() {
 		{"Port", "22"},
 		{"IdentityFile", "~/.ssh/id_rsa"},
 		{"ProxyJump", "bastion"},
-		{"分组", "prod，留空为未分组"},
+		{"分组", "prod，←/→ 选择分组，留空为未分组"},
 	}
 	m.inputs = make([]textinput.Model, len(defs))
 	m.labels = make([]string, len(defs))
@@ -172,6 +172,32 @@ func normalizeGroupName(s string) string {
 		return ""
 	}
 	return s
+}
+
+func (m model) groupFormOptions() []string {
+	return append(m.cfg.Groups(), sshconfig.GroupUngrouped)
+}
+
+func (m *model) cycleGroupChoice(delta int) {
+	opts := m.groupFormOptions()
+	if len(opts) == 0 {
+		return
+	}
+	cur := strings.TrimSpace(m.inputs[groupInputIndex].Value())
+	idx := -1
+	for i, o := range opts {
+		if o == cur {
+			idx = i
+			break
+		}
+	}
+	next := 0
+	if idx >= 0 {
+		next = (idx + delta + len(opts)) % len(opts)
+	} else if delta < 0 {
+		next = len(opts) - 1
+	}
+	m.inputs[groupInputIndex].SetValue(opts[next])
 }
 
 func (m model) totalItems() int {
@@ -843,6 +869,17 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if m.focus > len(m.inputs)-1 {
 				m.focus = len(m.inputs)
 			}
+		}
+	}
+
+	if m.focus == groupInputIndex {
+		switch msg.String() {
+		case "left":
+			m.cycleGroupChoice(-1)
+			return m, nil
+		case "right":
+			m.cycleGroupChoice(1)
+			return m, nil
 		}
 	}
 

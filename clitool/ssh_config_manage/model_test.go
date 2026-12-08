@@ -294,3 +294,52 @@ func TestGroupSelectEmptyBlocksWithHint(t *testing.T) {
 		t.Fatal("views should render")
 	}
 }
+
+func TestFormGroupChoiceCycle(t *testing.T) {
+	m := debugModel()
+	m.loadHostIntoForm(nil)
+	m.focus = groupInputIndex
+	right := tea.KeyMsg{Type: tea.KeyRight}
+	left := tea.KeyMsg{Type: tea.KeyLeft}
+
+	m2, _ := m.updateForm(right)
+	got := m2.(model)
+	if v := got.inputs[groupInputIndex].Value(); v != "prod" {
+		t.Fatalf("right from empty = %q", v)
+	}
+	for i, want := range []string{"数据库", sshconfig.GroupUngrouped, "prod"} {
+		m3, _ := got.updateForm(right)
+		got = m3.(model)
+		if v := got.inputs[groupInputIndex].Value(); v != want {
+			t.Fatalf("right #%d = %q, want %q", i+1, v, want)
+		}
+	}
+	m4, _ := got.updateForm(left)
+	got = m4.(model)
+	if v := got.inputs[groupInputIndex].Value(); v != sshconfig.GroupUngrouped {
+		t.Fatalf("left = %q", v)
+	}
+	m5, _ := got.updateForm(left)
+	got = m5.(model)
+	if v := got.inputs[groupInputIndex].Value(); v != "数据库" {
+		t.Fatalf("left from ungrouped = %q", v)
+	}
+}
+
+func TestFormCycleThenSubmitUsesGroup(t *testing.T) {
+	m := debugModel()
+	m.loadHostIntoForm(nil)
+	m.inputs[0].SetValue("web-9")
+	m.focus = groupInputIndex
+	m2, _ := m.updateForm(tea.KeyMsg{Type: tea.KeyRight})
+	got := m2.(model)
+	if got.inputs[groupInputIndex].Value() != "prod" {
+		t.Fatalf("cycled value = %q", got.inputs[groupInputIndex].Value())
+	}
+	m3, _ := got.updateForm(tea.KeyMsg{Type: tea.KeyCtrlS})
+	final := m3.(model)
+	last := final.cfg.Hosts[len(final.cfg.Hosts)-1]
+	if last.Name != "web-9" || last.Group != "prod" {
+		t.Fatalf("name = %q group = %q", last.Name, last.Group)
+	}
+}
