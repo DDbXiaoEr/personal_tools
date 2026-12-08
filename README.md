@@ -37,7 +37,7 @@ markdown2pdf input.md
 
 ### ssh_config_manage
 
-SSH 配置文件管理 TUI 工具，基于 Bubble Tea 构建。方便查看、编辑和管理多台服务器的 SSH 连接配置。支持复制已有主机、一次添加多台。
+SSH 配置文件管理 TUI 工具，基于 Bubble Tea 构建。方便查看、编辑和管理多台服务器的 SSH 连接配置。支持复制已有主机、一次添加多台、批量移动主机到分组。
 
 ```bash
 # 使用

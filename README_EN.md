@@ -37,7 +37,7 @@ markdown2pdf input.md
 
 ### ssh_config_manage
 
-TUI tool for managing SSH config files, built with Bubble Tea. Convenient for viewing, editing, and managing SSH connections to multiple servers. Supports cloning a host and adding many hosts at once.
+TUI tool for managing SSH config files, built with Bubble Tea. Convenient for viewing, editing, and managing SSH connections to multiple servers. Supports cloning a host, adding many hosts at once, and moving hosts between groups.
 
 ```bash
 # Usage
