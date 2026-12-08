@@ -15,6 +15,7 @@ type Option struct {
 
 type Host struct {
 	Name    string
+	Group   string
 	Options []Option
 }
 
@@ -48,7 +49,7 @@ func (h *Host) Clone() *Host {
 	if h == nil {
 		return &Host{}
 	}
-	c := &Host{Name: h.Name}
+	c := &Host{Name: h.Name, Group: h.Group}
 	if len(h.Options) > 0 {
 		c.Options = make([]Option, len(h.Options))
 		copy(c.Options, h.Options)
@@ -111,6 +112,7 @@ func ParseFile(path string) (*Config, error) {
 
 	cfg := &Config{}
 	var current *Host
+	group := ""
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
@@ -123,6 +125,10 @@ func ParseFile(path string) (*Config, error) {
 		}
 
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
+			if g, ok := ParseGroupComment(trimmed); ok {
+				group = g
+				continue
+			}
 			if current == nil {
 				cfg.Prologue = append(cfg.Prologue, line)
 			}
@@ -132,7 +138,7 @@ func ParseFile(path string) (*Config, error) {
 		fields := strings.Fields(trimmed)
 		key := fields[0]
 		if strings.EqualFold(key, "Host") && len(fields) >= 2 {
-			current = &Host{Name: strings.Join(fields[1:], " ")}
+			current = &Host{Name: strings.Join(fields[1:], " "), Group: group}
 			cfg.Hosts = append(cfg.Hosts, current)
 			continue
 		}
@@ -170,10 +176,23 @@ func (c *Config) String() string {
 	if len(c.Prologue) > 0 && len(c.Hosts) > 0 {
 		b.WriteByte('\n')
 	}
+	group := ""
 	for i, h := range c.Hosts {
 		if i > 0 {
 			b.WriteByte('\n')
 		}
+		if h.Group != group {
+			if h.Group != "" {
+				b.WriteString("# group: ")
+				b.WriteString(h.Group)
+				b.WriteByte('\n')
+			} else {
+				b.WriteString("# group: ")
+				b.WriteString(GroupUngrouped)
+				b.WriteByte('\n')
+			}
+		}
+		group = h.Group
 		b.WriteString("Host ")
 		b.WriteString(h.Name)
 		b.WriteByte('\n')

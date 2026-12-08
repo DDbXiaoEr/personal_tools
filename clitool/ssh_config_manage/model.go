@@ -26,15 +26,17 @@ const (
 
 var knownKeys = []string{"HostName", "User", "Port", "IdentityFile", "ProxyJump"}
 
-type model struct {
-	path  string
-	cfg   *sshconfig.Config
-	mode  mode
-	dirty bool
-	msg   string
-	isErr bool
+var groupInputIndex = len(knownKeys) + 1
 
-	cursor int
+type model struct {
+	path      string
+	cfg       *sshconfig.Config
+	mode      mode
+	dirty     bool
+	msg       string
+	isErr     bool
+	cursor    int
+	collapsed map[string]bool
 
 	inputs  []textinput.Model
 	labels  []string
@@ -56,7 +58,7 @@ type model struct {
 }
 
 func newModel(path string, cfg *sshconfig.Config) model {
-	m := model{path: path, cfg: cfg, width: 80, height: 24}
+	m := model{path: path, cfg: cfg, width: 80, height: 24, collapsed: map[string]bool{}}
 	m.extra = textarea.New()
 	m.extra.Placeholder = "每行一条，例如：\nForwardAgent yes\nLocalForward 8080 localhost:80"
 	m.extra.ShowLineNumbers = false
@@ -65,6 +67,7 @@ func newModel(path string, cfg *sshconfig.Config) model {
 	m.bulkHosts.Placeholder = "每行一台，例如：\nweb-1 10.0.0.1\nweb-2 10.0.0.2 root 22\n10.0.0.3"
 	m.bulkHosts.ShowLineNumbers = false
 	m.bulkHosts.SetHeight(8)
+	m.clampCursor()
 	return m
 }
 
@@ -78,6 +81,7 @@ func (m *model) newInputs() {
 		{"Port", "22"},
 		{"IdentityFile", "~/.ssh/id_rsa"},
 		{"ProxyJump", "bastion"},
+		{"分组", "prod，留空为未分组"},
 	}
 	m.inputs = make([]textinput.Model, len(defs))
 	m.labels = make([]string, len(defs))
@@ -94,7 +98,7 @@ func (m *model) newInputs() {
 func (m *model) loadHostIntoForm(h *sshconfig.Host) {
 	m.newInputs()
 	if h != nil {
-		vals := []string{h.Name, h.Get("HostName"), h.Get("User"), h.Get("Port"), h.Get("IdentityFile"), h.Get("ProxyJump")}
+		vals := []string{h.Name, h.Get("HostName"), h.Get("User"), h.Get("Port"), h.Get("IdentityFile"), h.Get("ProxyJump"), h.Group}
 		for i, v := range vals {
 			m.inputs[i].SetValue(v)
 		}
@@ -129,8 +133,8 @@ func (m *model) loadBulkForm() {
 		m.bulkInputs[i] = ti
 		m.bulkLabels[i] = d.label
 	}
-	if n := len(m.cfg.Hosts); n > 0 {
-		h := m.cfg.Hosts[m.cursor]
+	if idx, ok := m.selectedHost(); ok {
+		h := m.cfg.Hosts[idx]
 		vals := []string{h.Get("User"), h.Get("Port"), h.Get("IdentityFile"), h.Get("ProxyJump")}
 		for i, v := range vals {
 			m.bulkInputs[i].SetValue(v)
@@ -150,23 +154,219 @@ func isKnown(key string) bool {
 	return false
 }
 
+func normalizeGroupName(s string) string {
+	if s == sshconfig.GroupUngrouped || strings.EqualFold(s, "ungrouped") {
+		return ""
+	}
+	return s
+}
+
 func (m model) totalItems() int {
 	return len(m.cfg.Templates) + len(m.cfg.Hosts)
 }
 
+type rowKind int
+
+const (
+	rowSection rowKind = iota
+	rowGroup
+	rowTemplate
+	rowHost
+)
+
+type listRow struct {
+	kind      rowKind
+	name      string
+	detail    string
+	tmplIdx   int
+	hostIdx   int
+	count     int
+	collapsed bool
+}
+
+func (m model) hostRow(i int) listRow {
+	h := m.cfg.Hosts[i]
+	return listRow{kind: rowHost, hostIdx: i, name: h.Name, detail: hostDetail(h)}
+}
+
+func (m model) listRows() []listRow {
+	var rows []listRow
+	if len(m.cfg.Templates) > 0 {
+		rows = append(rows, listRow{kind: rowSection, name: "── 模板 ──"})
+		for i, t := range m.cfg.Templates {
+			rows = append(rows, listRow{kind: rowTemplate, tmplIdx: i, name: t.Name, detail: templateDetail(t)})
+		}
+	}
+	if len(m.cfg.Hosts) == 0 {
+		return rows
+	}
+	rows = append(rows, listRow{kind: rowSection, name: "── 主机 ──"})
+	groups := m.cfg.Groups()
+	if len(groups) == 0 {
+		for i := range m.cfg.Hosts {
+			rows = append(rows, m.hostRow(i))
+		}
+		return rows
+	}
+	byGroup := map[string][]int{}
+	var order []string
+	for i, h := range m.cfg.Hosts {
+		if _, ok := byGroup[h.Group]; !ok {
+			order = append(order, h.Group)
+		}
+		byGroup[h.Group] = append(byGroup[h.Group], i)
+	}
+	for _, g := range order {
+		key := g
+		if key == "" {
+			key = sshconfig.GroupUngrouped
+		}
+		collapsedHere := m.collapsed[key]
+		rows = append(rows, listRow{kind: rowGroup, name: key, count: len(byGroup[g]), collapsed: collapsedHere})
+		if collapsedHere {
+			continue
+		}
+		for _, i := range byGroup[g] {
+			rows = append(rows, m.hostRow(i))
+		}
+	}
+	return rows
+}
+
+func firstSelectableRow(rows []listRow) int {
+	for i, r := range rows {
+		if r.kind != rowSection {
+			return i
+		}
+	}
+	return 0
+}
+
+func lastSelectableRow(rows []listRow) int {
+	for i := len(rows) - 1; i >= 0; i-- {
+		if rows[i].kind != rowSection {
+			return i
+		}
+	}
+	return 0
+}
+
+func (m *model) clampCursor() {
+	rows := m.listRows()
+	if len(rows) == 0 {
+		m.cursor = 0
+		return
+	}
+	if m.cursor < 0 {
+		m.cursor = 0
+	}
+	if m.cursor >= len(rows) {
+		m.cursor = len(rows) - 1
+	}
+	for m.cursor < len(rows) && rows[m.cursor].kind == rowSection {
+		m.cursor++
+	}
+	if m.cursor >= len(rows) {
+		m.cursor = lastSelectableRow(rows)
+	}
+}
+
+func (m *model) moveCursor(delta int) {
+	rows := m.listRows()
+	pos := m.cursor
+	for step := 0; step < len(rows); step++ {
+		pos += delta
+		if pos < 0 || pos >= len(rows) {
+			return
+		}
+		if rows[pos].kind != rowSection {
+			m.cursor = pos
+			return
+		}
+	}
+}
+
+func (m *model) selectTemplate(index int) {
+	rows := m.listRows()
+	for i, r := range rows {
+		if r.kind == rowTemplate && r.tmplIdx == index {
+			m.cursor = i
+			return
+		}
+	}
+	m.clampCursor()
+}
+
+func (m *model) selectHost(index int) {
+	if index >= 0 && index < len(m.cfg.Hosts) {
+		key := m.cfg.Hosts[index].Group
+		if key == "" {
+			key = sshconfig.GroupUngrouped
+		}
+		delete(m.collapsed, key)
+	}
+	rows := m.listRows()
+	for i, r := range rows {
+		if r.kind == rowHost && r.hostIdx == index {
+			m.cursor = i
+			return
+		}
+	}
+	m.clampCursor()
+}
+
+func (m *model) toggleGroup() {
+	rows := m.listRows()
+	if m.cursor < 0 || m.cursor >= len(rows) {
+		return
+	}
+	row := rows[m.cursor]
+	key := ""
+	switch row.kind {
+	case rowGroup:
+		key = row.name
+	case rowHost:
+		key = sshconfig.GroupUngrouped
+		if g := m.cfg.Hosts[row.hostIdx].Group; g != "" {
+			key = g
+		}
+	default:
+		return
+	}
+	if m.collapsed[key] {
+		delete(m.collapsed, key)
+	} else {
+		m.collapsed[key] = true
+	}
+	rows = m.listRows()
+	for i, r := range rows {
+		if r.kind == rowGroup && r.name == key {
+			m.cursor = i
+			return
+		}
+	}
+	m.clampCursor()
+}
+
 func (m model) selectedTemplate() (int, bool) {
-	if m.cursor >= 0 && m.cursor < len(m.cfg.Templates) {
-		return m.cursor, true
+	rows := m.listRows()
+	if m.cursor >= 0 && m.cursor < len(rows) && rows[m.cursor].kind == rowTemplate {
+		return rows[m.cursor].tmplIdx, true
 	}
 	return 0, false
 }
 
 func (m model) selectedHost() (int, bool) {
-	index := m.cursor - len(m.cfg.Templates)
-	if index >= 0 && index < len(m.cfg.Hosts) {
-		return index, true
+	rows := m.listRows()
+	if m.cursor >= 0 && m.cursor < len(rows) && rows[m.cursor].kind == rowHost {
+		return rows[m.cursor].hostIdx, true
 	}
 	return 0, false
+}
+
+func (m model) cursorOnGroup() bool {
+	rows := m.listRows()
+	return m.cursor >= 0 && m.cursor < len(rows) && rows[m.cursor].kind == rowGroup
 }
 
 func hostDetail(h *sshconfig.Host) string {
@@ -308,10 +508,10 @@ func (m *model) submitTemplate() {
 		t.User = user
 		t.Port = port
 		t.IdentityFile = identity
-		m.cursor = m.templateEditing
+		m.selectTemplate(m.templateEditing)
 	} else {
 		m.cfg.Templates = append(m.cfg.Templates, &sshconfig.Template{Name: name, User: user, Port: port, IdentityFile: identity})
-		m.cursor = len(m.cfg.Templates) - 1
+		m.selectTemplate(len(m.cfg.Templates) - 1)
 	}
 	m.dirty = true
 	m.mode = modeList
@@ -327,7 +527,7 @@ func (m *model) buildHostFromForm() *sshconfig.Host {
 	if name == "" {
 		name = "unnamed"
 	}
-	h := &sshconfig.Host{Name: name}
+	h := &sshconfig.Host{Name: name, Group: normalizeGroupName(strings.TrimSpace(m.inputs[groupInputIndex].Value()))}
 	for i, key := range knownKeys {
 		v := strings.TrimSpace(m.inputs[i+1].Value())
 		if v != "" {
@@ -374,7 +574,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	n := m.totalItems()
+	m.clampCursor()
 	switch msg.String() {
 	case "q", "ctrl+c":
 		if m.dirty {
@@ -383,19 +583,15 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		return m, tea.Quit
 	case "up", "k":
-		if m.cursor > 0 {
-			m.cursor--
-		}
+		m.moveCursor(-1)
 	case "down", "j":
-		if m.cursor < n-1 {
-			m.cursor++
-		}
+		m.moveCursor(1)
 	case "g", "home":
-		m.cursor = 0
+		m.cursor = firstSelectableRow(m.listRows())
 	case "G", "end":
-		if n > 0 {
-			m.cursor = n - 1
-		}
+		m.cursor = lastSelectableRow(m.listRows())
+	case " ", "space", "z":
+		m.toggleGroup()
 	case "a":
 		m.startNewHost(nil)
 		return m, textinput.Blink
@@ -440,6 +636,10 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.loadBulkForm()
 		return m, textinput.Blink
 	case "enter", "e":
+		if m.cursorOnGroup() {
+			m.toggleGroup()
+			return m, nil
+		}
 		if index, ok := m.selectedTemplate(); ok {
 			m.loadTemplateIntoForm(index)
 			m.mode = modeTemplateForm
@@ -458,6 +658,9 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.mode = modeConfirmDeleteTemplate
 		} else if _, ok := m.selectedHost(); ok {
 			m.mode = modeConfirmDelete
+		} else {
+			m.msg = "光标在分组行，按 space 折叠或展开"
+			m.isErr = false
 		}
 	case "s":
 		m.save()
@@ -481,9 +684,6 @@ func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case modeConfirmDeleteTemplate:
 			if index, ok := m.selectedTemplate(); ok {
 				m.cfg.Templates = append(m.cfg.Templates[:index], m.cfg.Templates[index+1:]...)
-				if m.cursor >= m.totalItems() && m.cursor > 0 {
-					m.cursor = m.totalItems() - 1
-				}
 				m.dirty = true
 				m.msg = "已删除模板，按 s 保存"
 				m.isErr = false
@@ -491,15 +691,13 @@ func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case modeConfirmDelete:
 			if index, ok := m.selectedHost(); ok {
 				m.cfg.Hosts = append(m.cfg.Hosts[:index], m.cfg.Hosts[index+1:]...)
-				if m.cursor >= m.totalItems() && m.cursor > 0 {
-					m.cursor = m.totalItems() - 1
-				}
 				m.dirty = true
 				m.msg = "已删除，按 s 保存"
 				m.isErr = false
 			}
 		}
 	}
+	m.clampCursor()
 	m.mode = modeList
 	return m, nil
 }
@@ -521,10 +719,17 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		if m.editing != nil {
 			m.editing.Name = h.Name
+			m.editing.Group = h.Group
 			m.editing.Options = h.Options
+			for i, hh := range m.cfg.Hosts {
+				if hh == m.editing {
+					m.selectHost(i)
+					break
+				}
+			}
 		} else {
 			m.cfg.Hosts = append(m.cfg.Hosts, h)
-			m.cursor = len(m.cfg.Hosts) - 1
+			m.selectHost(len(m.cfg.Hosts) - 1)
 		}
 		m.dirty = true
 		m.mode = modeList
@@ -679,7 +884,7 @@ func (m *model) submitBulk() error {
 	for _, e := range entries {
 		m.cfg.Hosts = append(m.cfg.Hosts, e.ToHost(shared))
 	}
-	m.cursor = len(m.cfg.Hosts) - 1
+	m.selectHost(len(m.cfg.Hosts) - 1)
 	m.dirty = true
 	m.mode = modeList
 	m.msg = fmt.Sprintf("已添加 %d 台主机，按 s 保存到文件", len(entries))
@@ -739,48 +944,6 @@ func (m model) View() string {
 	}
 }
 
-type listRow struct {
-	header   bool
-	template bool
-	name     string
-	detail   string
-	selected bool
-}
-
-func (m model) buildListRows() ([]listRow, int) {
-	var rows []listRow
-	selectedLine := -1
-	if len(m.cfg.Templates) > 0 {
-		rows = append(rows, listRow{header: true, name: "── 模板 ──"})
-		for i, t := range m.cfg.Templates {
-			rows = append(rows, listRow{
-				template: true,
-				name:     t.Name,
-				detail:   templateDetail(t),
-				selected: m.cursor == i,
-			})
-			if m.cursor == i {
-				selectedLine = len(rows) - 1
-			}
-		}
-	}
-	if len(m.cfg.Hosts) > 0 {
-		rows = append(rows, listRow{header: true, name: "── 主机 ──"})
-		for i, h := range m.cfg.Hosts {
-			index := len(m.cfg.Templates) + i
-			rows = append(rows, listRow{
-				name:     h.Name,
-				detail:   hostDetail(h),
-				selected: m.cursor == index,
-			})
-			if m.cursor == index {
-				selectedLine = len(rows) - 1
-			}
-		}
-	}
-	return rows, selectedLine
-}
-
 func (m model) listView() string {
 	var b strings.Builder
 	title := "SSH Config"
@@ -796,14 +959,14 @@ func (m model) listView() string {
 		b.WriteString("\n")
 	}
 
-	rows, selectedLine := m.buildListRows()
+	rows := m.listRows()
 	visible := m.height - 8
 	if visible < 3 {
 		visible = 3
 	}
 	start := 0
-	if selectedLine >= visible {
-		start = selectedLine - visible + 1
+	if m.cursor >= visible {
+		start = m.cursor - visible + 1
 	}
 	end := start + visible
 	if end > len(rows) {
@@ -812,23 +975,28 @@ func (m model) listView() string {
 	for i := start; i < end; i++ {
 		row := rows[i]
 		switch {
-		case row.header:
+		case row.kind == rowSection:
 			b.WriteString(catStyle.Render(row.name))
-		case row.selected:
-			symbol := "●"
-			if row.template {
-				symbol = "◆"
+		case row.kind == rowGroup:
+			arrow := "▾"
+			if row.collapsed {
+				arrow = "▸"
 			}
-			b.WriteString(selectedStyle.Render(fmt.Sprintf("› %s %-20s %s", symbol, row.name, row.detail)))
+			text := fmt.Sprintf("%s %s (%d)", arrow, row.name, row.count)
+			if i == m.cursor {
+				b.WriteString(selectedStyle.Render("› " + text))
+			} else {
+				b.WriteString("  ")
+				b.WriteString(catStyle.Render(text))
+			}
+		case i == m.cursor && row.kind == rowTemplate:
+			b.WriteString(selectedStyle.Render(fmt.Sprintf("› ◆ %-20s %s", row.name, row.detail)))
+		case i == m.cursor:
+			b.WriteString(selectedStyle.Render(fmt.Sprintf("› ● %-20s %s", row.name, row.detail)))
+		case row.kind == rowTemplate:
+			b.WriteString(fmt.Sprintf("  %s %-20s %s", catStyle.Render("◆"), row.name, dimStyle.Render(row.detail)))
 		default:
-			symbol := "●"
-			if row.template {
-				symbol = catStyle.Render("◆")
-			}
-			b.WriteString("  ")
-			b.WriteString(symbol)
-			b.WriteString(" ")
-			b.WriteString(fmt.Sprintf("%-20s %s", row.name, dimStyle.Render(row.detail)))
+			b.WriteString(fmt.Sprintf("  ● %-20s %s", row.name, dimStyle.Render(row.detail)))
 		}
 		b.WriteString("\n")
 	}
@@ -844,7 +1012,7 @@ func (m model) listView() string {
 	}
 	b.WriteString(helpStyle.Render("a 新增 · n 新建模板 · t 模板主机 · T 存为模板 · A 批量 · c 复制"))
 	b.WriteString("\n")
-	b.WriteString(helpStyle.Render("↑/↓ 选择 · enter/e 编辑 · 连按 d 删除 · s 保存 · q 退出"))
+	b.WriteString(helpStyle.Render("↑/↓ 选择 · space/z 折叠或展开分组 · enter/e 编辑 · 连按 d 删除 · s 保存 · q 退出"))
 	return b.String()
 }
 
