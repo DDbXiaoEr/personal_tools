@@ -5,7 +5,7 @@ STRIP := -ldflags "-s -w"
 
 all: build
 
-build: build-clitool build-mcptool
+build: build-markdown2pdf build-zhcn build-en build-mcptool
 
 linux: linux-clitool linux-mcptool
 
@@ -30,16 +30,21 @@ $(eval $(call cli,shellman,clitool/shell_rc_manage,shellman,shellman,$(STRIP)))
 $(eval $(call cli,ansibleman,clitool/ansible_inventory,ansibleman,ansiman,$(STRIP)))
 $(eval $(call cli,mtlsproxy,clitool/mtls_proxy,mtlsproxy,mtlsproxy,$(STRIP)))
 
-.PHONY: linux-ansiman
+.PHONY: linux-ansiman linux-ansiman-en
 linux-ansiman: linux-ansibleman
+linux-ansiman-en: linux-ansibleman-en
 
 # $(call i18n,tool_target,dir,bin,en_ldflags)
 define i18n
-.PHONY: build-$(1)-en
+.PHONY: build-$(1)-en linux-$(1)-en
 build-$(1)-en:
 	@echo "Building $(3)-en..."
 	@mkdir -p $(BIN_DIR)/clitool
 	go -C $(2) build $(4) -o $$$$(pwd)/$(BIN_DIR)/clitool/$(3)-en .
+linux-$(1)-en:
+	@echo "Building $(3)-en for Linux..."
+	@mkdir -p $(BIN_DIR)/clitool
+	GOOS=linux GOARCH=amd64 go -C $(2) build $(4) -o $$$$(pwd)/$(BIN_DIR)/clitool/$(3)-en-linux .
 endef
 
 $(eval $(call i18n,sshman,clitool/ssh_config_manage,sshman,-ldflags "-s -w -X main.lang=en -X sshconfig-manage/internal/sshconfig.lang=en"))
@@ -55,7 +60,8 @@ build-en: build-sshman-en build-viewcsv_xlsx-en build-occonfig-en build-shellman
 
 build-clitool: build-markdown2pdf build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-mtlsproxy
 
-linux-clitool: linux-markdown2pdf linux-sshman linux-viewcsv_xlsx linux-occonfig linux-shellman linux-ansiman linux-mtlsproxy
+linux-clitool: linux-markdown2pdf linux-sshman linux-viewcsv_xlsx linux-occonfig linux-shellman linux-ansiman linux-mtlsproxy \
+	linux-sshman-en linux-viewcsv_xlsx-en linux-occonfig-en linux-shellman-en linux-ansibleman-en linux-mtlsproxy-en
 
 # $(call mcp,target,pkg)
 define mcp
