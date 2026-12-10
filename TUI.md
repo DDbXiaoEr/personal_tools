@@ -53,6 +53,7 @@ func T(zh, en string) string {
   - 无参数的 `fmt.Errorf(T(...))` 过不了 vet，用 `errors.New(T(...))` 或 `fmt.Errorf("%s", T(...))`。
   - 英文要简短：底栏一项不超过 2 个词，表单 label 不超过列宽（16/24）。
   - 常用词统一：save / add / edit / delete / reload / quit / help / Tips: / Saved to %s / No changes to save / Delete "%s"? (y/n) / Unsaved changes, quit anyway? / No entries yet, press 'a' to add.
+- 嵌入的 HTML 页面（如 mtlsproxy webui）用双文件：`control.html`（zh）+ `control_en.html`，`//go:embed` 各嵌一份，伺服时按 `lang` 选择，勿在 Go 里做字符串替换。
 
 ## 样式（必须原样复用）
 

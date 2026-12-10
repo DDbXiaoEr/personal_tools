@@ -19,6 +19,16 @@ import (
 //go:embed control.html
 var controlHTML []byte
 
+//go:embed control_en.html
+var controlHTMLEN []byte
+
+func controlPage() []byte {
+	if lang == "en" {
+		return controlHTMLEN
+	}
+	return controlHTML
+}
+
 type ControlStatus struct {
 	Forwards []ForwardStatus `json:"forwards"`
 }
@@ -135,7 +145,7 @@ func (c *Control) Handler() http.Handler {
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		_, _ = w.Write(controlHTML)
+		_, _ = w.Write(controlPage())
 	})
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "forwards": c.Status().Forwards})

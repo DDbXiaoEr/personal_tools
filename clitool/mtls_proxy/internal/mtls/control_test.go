@@ -273,6 +273,34 @@ func TestControlIndex(t *testing.T) {
 	}
 }
 
+func TestControlIndexEN(t *testing.T) {
+	old := lang
+	lang = "en"
+	defer func() { lang = old }()
+
+	ctl := NewControl()
+	srv := httptest.NewServer(ctl.Handler())
+	defer srv.Close()
+
+	resp, err := http.Get(srv.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var body bytes.Buffer
+	if _, err := body.ReadFrom(resp.Body); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"mtlsproxy Console", "Add Forward", "Client certificate"} {
+		if !bytes.Contains(body.Bytes(), []byte(want)) {
+			t.Fatalf("index missing %q: %s", want, body.String())
+		}
+	}
+	if bytes.Contains(body.Bytes(), []byte("控制台")) {
+		t.Fatalf("en index still contains Chinese: %s", body.String())
+	}
+}
+
 func TestControlRejectsNonJSON(t *testing.T) {
 	ctl := NewControl()
 	srv := httptest.NewServer(ctl.Handler())

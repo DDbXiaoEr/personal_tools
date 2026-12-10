@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>mtlsproxy Console</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f4f2ed;
+    --card: #ffffff;
+    --ink: #1c2520;
+    --muted: #66716a;
+    --line: #ddd9d0;
+    --accent: #0f766e;
+    --accent-ink: #ffffff;
+    --danger: #b42318;
+    --danger-bg: #fef3f2;
+    --ok: #12715b;
+    --warn: #b54708;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 16px 64px;
+    background:
+      radial-gradient(1200px 500px at 10% -10%, #e4f2ed 0, transparent 60%),
+      var(--bg);
+    color: var(--ink);
+    font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  main { max-width: 880px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 20px; }
+  .brand { font-size: 22px; font-weight: 750; letter-spacing: -0.03em; }
+  .brand span { color: var(--accent); }
+  .sub { color: var(--muted); font-size: 13px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 1px 2px rgba(28, 37, 32, 0.04), 0 10px 30px -24px rgba(28, 37, 32, 0.3);
+    margin-bottom: 16px;
+  }
+  .status-head { display: flex; align-items: center; gap: 10px; }
+  .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #9aa39d; box-shadow: 0 0 0 4px rgba(154, 163, 157, 0.16);
+    flex: none;
+  }
+  .dot.running { background: var(--ok); box-shadow: 0 0 0 4px rgba(18, 113, 91, 0.16); }
+  .dot.error { background: var(--danger); box-shadow: 0 0 0 4px rgba(180, 35, 24, 0.14); }
+  .state { font-weight: 650; }
+  .summary { color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  .list { margin-top: 14px; display: grid; gap: 10px; }
+  .empty { color: var(--muted); font-size: 13.5px; padding: 16px 0 6px; text-align: center; }
+  .forward {
+    display: flex; align-items: flex-start; gap: 14px;
+    border: 1px solid var(--line); border-radius: 11px;
+    padding: 14px; background: #fbfaf7;
+  }
+  .forward > .dot { margin-top: 6px; }
+  .fwd-main { flex: 1; min-width: 0; }
+  .fwd-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fwd-title b { font-weight: 650; }
+  .tag {
+    font-size: 11.5px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px;
+    padding: 1px 8px; background: #fff;
+  }
+  .tag.tcp { color: var(--warn); border-color: #f0d5b8; background: #fff8f0; }
+  .fwd-meta { color: var(--muted); font-size: 12.8px; margin-top: 6px; overflow-wrap: anywhere; }
+  .fwd-meta b { color: var(--danger); }
+  .fwd-meta code {
+    font-family: var(--mono); font-size: 12px; color: var(--ink);
+    background: #f1efe9; padding: 1px 5px; border-radius: 5px;
+  }
+  .fwd-error {
+    margin-top: 8px; color: var(--danger); font-size: 12.8px;
+    background: var(--danger-bg); border: 1px solid #f3c6c3;
+    border-radius: 8px; padding: 8px 10px; overflow-wrap: anywhere;
+  }
+  .fwd-actions { display: flex; flex-direction: column; gap: 8px; flex: none; }
+  h2 { margin: 0 0 16px; font-size: 15px; letter-spacing: -0.01em; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .span2 { grid-column: 1 / -1; }
+  label { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+  input, select {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fbfaf7;
+    color: var(--ink);
+    padding: 9px 11px;
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 120ms ease, box-shadow 120ms ease;
+  }
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
+    background: #fff;
+  }
+  input[type="file"] { padding: 7px 9px; font-size: 12.5px; color: var(--muted); }
+  fieldset {
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 14px;
+    margin: 18px 0 0;
+  }
+  legend { padding: 0 6px; font-size: 12.5px; color: var(--muted); }
+  .file-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .file-row:last-child { margin-bottom: 0; }
+  details { margin-top: 16px; border-top: 1px dashed var(--line); padding-top: 14px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; user-select: none; }
+  details .grid { margin-top: 14px; }
+  .check { display: flex; align-items: center; gap: 9px; align-self: end; font-size: 13px; color: var(--muted); min-height: 38px; }
+  .check input { width: 16px; height: 16px; accent-color: var(--accent); }
+  .actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  button {
+    border: 0; border-radius: 9px; padding: 10px 18px;
+    font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: transform 80ms ease, opacity 120ms ease, background 120ms ease;
+  }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.small { padding: 7px 14px; font-size: 13px; }
+  .primary { background: var(--accent); color: var(--accent-ink); }
+  .primary:hover:not(:disabled) { background: #0c5f59; }
+  .danger { background: var(--danger-bg); color: var(--danger); border: 1px solid #f3c6c3; }
+  .danger:hover:not(:disabled) { background: #fde8e6; }
+  .ghost {
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--line); padding: 5px 12px; font-size: 12.5px; font-weight: 500;
+  }
+  .ghost:hover:not(:disabled) { background: #f6f4f0; color: var(--ink); }
+  .result {
+    margin: 0 0 16px;
+    scroll-margin-top: 16px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f6f4f0;
+    border: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 12.5px;
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--muted);
+  }
+  .result.ok { background: #eff8f4; border-color: #c6e3d8; color: var(--ok); }
+  .result.err { background: var(--danger-bg); border-color: #f3c6c3; color: var(--danger); }
+  .hint { margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+  @media (max-width: 640px) {
+    body { padding-top: 20px; }
+    .grid, .file-row { grid-template-columns: 1fr; }
+    .span2 { grid-column: auto; }
+    .forward { flex-direction: column; }
+    .fwd-actions { flex-direction: row; flex-wrap: wrap; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">mtls<span>proxy</span></div>
+    <div class="sub">Web console · multi-forwarding · client certificate holder</div>
+  </header>
+
+  <pre id="result" class="result" hidden></pre>
+
+  <section class="card" aria-live="polite">
+    <div class="status-head">
+      <span id="dot" class="dot"></span>
+      <span class="state">Forwards</span>
+      <span id="summary" class="summary"></span>
+      <span class="spacer"></span>
+      <button id="refresh" class="ghost" type="button">Refresh</button>
+    </div>
+    <div id="list" class="list"></div>
+  </section>
+
+  <form id="form" class="card" autocomplete="off">
+    <h2 id="formTitle">Add Forward</h2>
+    <div class="grid">
+      <label class="span2">Name (optional)
+        <input id="name" placeholder="e.g. staging API" spellcheck="false">
+      </label>
+      <label>Mode
+        <select id="mode">
+          <option value="http">HTTP reverse proxy</option>
+          <option value="tcp">TCP tunnel (gRPC / raw TCP)</option>
+        </select>
+      </label>
+      <label>Local listen address
+        <input id="listen" placeholder="127.0.0.1:8000" spellcheck="false">
+      </label>
+      <label class="span2">Target URL
+        <input id="target" placeholder="https://api.example.com:8443" spellcheck="false">
+      </label>
+    </div>
+
+    <fieldset>
+      <legend>Client certificate</legend>
+      <div class="file-row">
+        <label>Certificate PEM file
+          <input type="file" id="certFile" accept=".pem,.crt,.cer,.txt">
+        </label>
+        <label>or path on the server
+          <input id="certPath" placeholder="/path/client.crt" spellcheck="false">
+        </label>
+      </div>
+      <div class="file-row">
+        <label>Private key PEM file (may share the certificate file)
+          <input type="file" id="keyFile" accept=".pem,.key,.txt">
+        </label>
+        <label>or path on the server
+          <input id="keyPath" placeholder="/path/client.key" spellcheck="false">
+        </label>
+      </div>
+      <div class="file-row">
+        <label>CA PEM file (optional)
+          <input type="file" id="caFile" accept=".pem,.crt,.cer,.txt">
+        </label>
+        <label>or path on the server
+          <input id="caPath" placeholder="/path/ca.crt" spellcheck="false">
+        </label>
+      </div>
+      <div class="hint">Picked files are embedded in the request only and never written to disk; leave empty to use the paths or the system root store.</div>
+    </fieldset>
+
+    <details>
+      <summary>Advanced</summary>
+      <div class="grid">
+        <label>SNI override
+          <input id="sni" placeholder="defaults to the target hostname" spellcheck="false">
+        </label>
+        <label>ALPN
+          <input id="alpn" placeholder="h2 for gRPC" spellcheck="false">
+        </label>
+        <label>Handshake timeout (s)
+          <input id="timeout" type="number" min="1" step="1" value="10">
+        </label>
+        <label class="check">
+          <input id="insecure" type="checkbox">
+          Skip server certificate verification
+        </label>
+      </div>
+    </details>
+
+    <div class="actions">
+      <button id="addBtn" class="primary" type="submit">Add</button>
+      <button id="cancelBtn" class="ghost" type="button" hidden>Cancel editing</button>
+      <button class="ghost" type="reset">Reset form</button>
+    </div>
+    <div class="hint">Forwards do not start automatically; click "Start" in the list. Configs are kept in memory only and are dropped when the program exits.</div>
+  </form>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let pollTimer = null;
+  let busy = false;
+  let editingId = "";
+  let forwardsCache = [];
+
+  async function readFile(input) {
+    const file = input.files && input.files[0];
+    return file ? await file.text() : "";
+  }
+
+  function fmtTime(value) {
+    if (!value) return "";
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return value;
+    const pad = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  }
+
+  function fmtUptime(sec) {
+    sec = Number(sec) || 0;
+    const h = Math.floor(sec / 3600);
+    const m = Math.floor((sec % 3600) / 60);
+    const s = sec % 60;
+    if (h > 0) return h + "h " + m + "m";
+    if (m > 0) return m + "m " + s + "s";
+    return s + "s";
+  }
+
+  function escapeHTML(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function renderForward(f) {
+    const running = !!f.running;
+    const name = f.name || f.target || f.id;
+    const modeLabel = f.mode === "tcp" ? "TCP tunnel" : "HTTP reverse proxy";
+    const listen = running ? (f.actual_listen || f.listen) : f.listen;
+    const rows = [
+      '<div class="fwd-meta">Listen: <code>' + escapeHTML(listen || "") + "</code></div>",
+      '<div class="fwd-meta">Target: <code>' + escapeHTML(f.target || "") + "</code></div>"
+    ];
+    if (running) {
+      rows.push("<div class=\"fwd-meta\">Running for " + escapeHTML(fmtUptime(f.uptime_seconds)) +
+        " (started " + escapeHTML(fmtTime(f.started_at)) + ")</div>");
+    }
+    if (f.cert) {
+      const exp = f.cert.not_after ? fmtTime(f.cert.not_after) : "";
+      let cert = '<div class="fwd-meta">Client certificate: ' + escapeHTML(f.cert.subject || "");
+      if (exp) cert += ", valid until " + escapeHTML(exp);
+      if (f.cert.expired) cert += ", <b>expired</b>";
+      if (f.cert.not_yet_valid) cert += ", <b>not yet valid</b>";
+      cert += "</div>";
+      rows.push(cert);
+    }
+    if (f.error) {
+      rows.push('<div class="fwd-error">' + escapeHTML(f.error) + "</div>");
+    }
+
+    const dotClass = "dot" + (running ? " running" : (f.error ? " error" : ""));
+    const startStop = running
+      ? '<button class="danger small" data-action="stop" data-id="' + escapeHTML(f.id) + '">Stop</button>'
+      : '<button class="primary small" data-action="start" data-id="' + escapeHTML(f.id) + '">Start</button>';
+
+    return '<div class="forward">' +
+        '<span class="' + dotClass + '"></span>' +
+        '<div class="fwd-main">' +
+          '<div class="fwd-title"><b>' + escapeHTML(name) + "</b>" +
+            '<span class="tag' + (f.mode === "tcp" ? " tcp" : "") + '">' + modeLabel + "</span></div>" +
+          rows.join("") +
+        "</div>" +
+        '<div class="fwd-actions">' + startStop +
+          '<button class="ghost" data-action="edit" data-id="' + escapeHTML(f.id) + '">Edit</button>' +
+          '<button class="ghost" data-action="delete" data-id="' + escapeHTML(f.id) + '">Delete</button>' +
+        "</div>" +
+      "</div>";
+  }
+
+  function renderForwards(forwards) {
+    const list = Array.isArray(forwards) ? forwards : [];
+    forwardsCache = list;
+    const running = list.filter((f) => f.running).length;
+    $("dot").className = "dot" + (running > 0 ? " running" : "");
+    $("summary").textContent = list.length
+      ? list.length + " forwards · " + running + " running"
+      : "";
+    if (!list.length) {
+      $("list").innerHTML = '<div class="empty">No forwards yet — add one with the form below.</div>';
+      return;
+    }
+    $("list").innerHTML = list.map(renderForward).join("");
+  }
+
+  function showResult(message, kind) {
+    const box = $("result");
+    box.hidden = false;
+    box.className = "result" + (kind ? " " + kind : "");
+    box.textContent = message;
+  }
+
+  function revealResult() {
+    const box = $("result");
+    if (box.hidden) return;
+    box.scrollIntoView({ block: "start" });
+  }
+
+  async function loadStatus() {
+    if (busy) return;
+    try {
+      const res = await fetch("/api/status", { cache: "no-store" });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "failed to read status");
+      renderForwards(data.forwards);
+    } catch (err) {
+      $("dot").className = "dot error";
+      $("summary").textContent = "";
+      $("list").innerHTML = '<div class="fwd-error">Console connection failed: ' + escapeHTML(err.message) + "</div>";
+    }
+  }
+
+  function setEditing(id) {
+    editingId = id;
+    const editing = id !== "";
+    $("formTitle").textContent = editing ? "Edit Forward" : "Add Forward";
+    $("addBtn").textContent = editing ? "Save changes" : "Add";
+    $("cancelBtn").hidden = !editing;
+  }
+
+  function exitEditing() {
+    if (editingId === "") return;
+    setEditing("");
+    $("form").reset();
+  }
+
+  function beginEdit(id) {
+    const f = forwardsCache.find((item) => item.id === id);
+    if (!f) return;
+    setEditing(id);
+    $("name").value = f.name || "";
+    $("mode").value = f.mode === "tcp" ? "tcp" : "http";
+    $("listen").value = f.listen || "";
+    $("target").value = f.target || "";
+    $("certPath").value = f.cert_path || "";
+    $("keyPath").value = f.key_path || "";
+    $("caPath").value = f.ca_path || "";
+    $("sni").value = f.sni || "";
+    $("alpn").value = f.alpn || "";
+    $("timeout").value = f.timeout_seconds || 10;
+    $("insecure").checked = !!f.insecure;
+    $("certFile").value = "";
+    $("keyFile").value = "";
+    $("caFile").value = "";
+    showResult(f.running
+      ? "Editing a running forward: saving stops it first, click \"Start\" again afterwards."
+      : "Editing forward; click \"Save changes\" when done.");
+    revealResult();
+    $("form").scrollIntoView({ block: "start" });
+  }
+
+  async function addForward(event) {
+    event.preventDefault();
+    if (busy) return;
+    const body = {
+      name: $("name").value.trim(),
+      mode: $("mode").value,
+      listen: $("listen").value.trim(),
+      target: $("target").value.trim(),
+      cert_pem: await readFile($("certFile")),
+      key_pem: await readFile($("keyFile")),
+      ca_pem: await readFile($("caFile")),
+      cert_path: $("certPath").value.trim(),
+      key_path: $("keyPath").value.trim(),
+      ca_path: $("caPath").value.trim(),
+      sni: $("sni").value.trim(),
+      alpn: $("alpn").value.trim(),
+      insecure: $("insecure").checked,
+      timeout_seconds: Number($("timeout").value) || 10
+    };
+    if (!body.listen || !body.target) {
+      showResult("Local listen address and target are required", "err");
+      revealResult();
+      return;
+    }
+    const editing = editingId !== "";
+    busy = true;
+    showResult(editing ? "Saving…" : "Adding…");
+    try {
+      const url = editing
+        ? "/api/forwards/" + encodeURIComponent(editingId)
+        : "/api/forwards";
+      const res = await fetch(url, {
+        method: editing ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showResult(editing
+          ? "Changes saved. If it was running, click \"Start\" again."
+          : "Forward added. Click \"Start\" in the list to begin forwarding.", "ok");
+        setEditing("");
+        $("form").reset();
+      } else {
+        showResult((editing ? "Save failed: " : "Add failed: ") + (data.error || "unknown error"), "err");
+      }
+    } catch (err) {
+      showResult((editing ? "Save failed: " : "Add failed: ") + err.message, "err");
+    } finally {
+      busy = false;
+      await loadStatus();
+      revealResult();
+    }
+  }
+
+  const actions = {
+    start: { doing: "Starting…", done: "Started", failed: "Start failed: " },
+    stop: { doing: "Stopping…", done: "Stopped", failed: "Stop failed: " },
+    delete: { doing: "Deleting…", done: "Deleted", failed: "Delete failed: " }
+  };
+
+  async function runAction(action, id) {
+    if (busy) return;
+    if (action === "edit") {
+      beginEdit(id);
+      return;
+    }
+    if (action === "delete" && !confirm("Delete this forward? Running ones are stopped first.")) return;
+    busy = true;
+    showResult(actions[action].doing);
+    try {
+      const url = "/api/forwards/" + encodeURIComponent(id) + (action === "delete" ? "" : "/" + action);
+      const res = await fetch(url, { method: action === "delete" ? "DELETE" : "POST" });
+      const data = await res.json();
+      if (data.ok) {
+        showResult(actions[action].done, "ok");
+      } else {
+        showResult(actions[action].failed + (data.error || "unknown error"), "err");
+      }
+    } catch (err) {
+      showResult(actions[action].failed + err.message, "err");
+    } finally {
+      busy = false;
+      await loadStatus();
+      revealResult();
+    }
+  }
+
+  $("list").addEventListener("click", (event) => {
+    const btn = event.target.closest("button[data-action]");
+    if (!btn) return;
+    runAction(btn.dataset.action, btn.dataset.id);
+  });
+  $("form").addEventListener("submit", addForward);
+  $("cancelBtn").addEventListener("click", exitEditing);
+  $("form").addEventListener("reset", exitEditing);
+  $("refresh").addEventListener("click", loadStatus);
+
+  loadStatus();
+  pollTimer = setInterval(loadStatus, 3000);
+  window.addEventListener("beforeunload", () => clearInterval(pollTimer));
+})();
+</script>
+</body>
+</html>
