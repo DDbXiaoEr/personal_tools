@@ -491,9 +491,20 @@ make
 # Build for Linux
 make linux
 
+# All TUI tools in Chinese (the default language; same as make)
+make build-zhcn
+
+# All TUI tools in English, output as <bin>-en (e.g. bin/clitool/sshman-en)
+make build-en
+
+# Single tool in English, e.g. make build-sshman-en / build-occonfig-en / build-mtlsproxy-en
+make build-<target>-en
+
 # Clean
 make clean
 ```
+
+TUI tools are bilingual with the language selected at link time: the default (`make` / `make build-zhcn`) builds the Chinese version, while `make build-en` links the English version via `-ldflags "-X main.lang=en"` (plus `-X` for internal packages). English binaries get an `-en` suffix so both language versions can coexist.
 
 ## Requirements
 

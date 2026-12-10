@@ -50,7 +50,11 @@ func TestParseWarnings(t *testing.T) {
 		t.Errorf("name = %q", s.Name)
 	}
 	warn := strings.Join(s.Warnings, "|")
-	for _, want := range []string{"name 与目录名不一致", "name 不符合命名规范", "缺少 description"} {
+	for _, want := range []string{
+		T("name 与目录名不一致", "name does not match directory name"),
+		T("name 不符合命名规范", "name violates naming rules"),
+		T("缺少 description", "missing description"),
+	} {
 		if !strings.Contains(warn, want) {
 			t.Errorf("warnings %q missing %q", warn, want)
 		}

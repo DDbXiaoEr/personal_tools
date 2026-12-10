@@ -21,7 +21,7 @@ func printFiles(files []*tableview.File, noHeader bool) {
 
 func printFile(f *tableview.File, noHeader bool) {
 	if len(f.Sheets) == 0 {
-		fmt.Println("空文件")
+		fmt.Println(T("空文件", "empty file"))
 		return
 	}
 	multi := len(f.Sheets) > 1
@@ -33,7 +33,7 @@ func printFile(f *tableview.File, noHeader bool) {
 			fmt.Println("--- sheet: " + sh.Name + " ---")
 		}
 		if len(sh.Rows) == 0 {
-			fmt.Println("空表")
+			fmt.Println(T("空表", "empty sheet"))
 			continue
 		}
 		printTable(sh.Rows, noHeader)

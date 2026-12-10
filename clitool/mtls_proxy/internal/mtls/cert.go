@@ -3,6 +3,7 @@ package mtls
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -35,22 +36,22 @@ type InspectResult struct {
 
 func LoadPair(certFile, keyFile string) (tls.Certificate, error) {
 	if strings.TrimSpace(certFile) == "" {
-		return tls.Certificate{}, fmt.Errorf("未指定客户端证书")
+		return tls.Certificate{}, errors.New(T("未指定客户端证书", "no client certificate specified"))
 	}
 	if strings.TrimSpace(keyFile) == "" {
 		keyFile = certFile
 	}
 	certPEM, err := os.ReadFile(certFile)
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("读取证书: %w", err)
+		return tls.Certificate{}, fmt.Errorf(T("读取证书: %w", "read certificate: %w"), err)
 	}
 	keyPEM, err := os.ReadFile(keyFile)
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("读取私钥: %w", err)
+		return tls.Certificate{}, fmt.Errorf(T("读取私钥: %w", "read private key: %w"), err)
 	}
 	pair, err := tls.X509KeyPair(certPEM, keyPEM)
 	if err != nil {
-		return tls.Certificate{}, fmt.Errorf("加载证书和私钥: %w", err)
+		return tls.Certificate{}, fmt.Errorf(T("加载证书和私钥: %w", "load certificate and key: %w"), err)
 	}
 	return pair, nil
 }
@@ -61,11 +62,11 @@ func LoadCertPool(caFile string) (*x509.CertPool, error) {
 	}
 	pemBytes, err := os.ReadFile(caFile)
 	if err != nil {
-		return nil, fmt.Errorf("读取 CA: %w", err)
+		return nil, fmt.Errorf(T("读取 CA: %w", "read CA: %w"), err)
 	}
 	pool := x509.NewCertPool()
 	if !pool.AppendCertsFromPEM(pemBytes) {
-		return nil, fmt.Errorf("CA 文件不含有效 PEM 证书: %s", caFile)
+		return nil, fmt.Errorf(T("CA 文件不含有效 PEM 证书: %s", "CA file has no valid PEM certificate: %s"), caFile)
 	}
 	return pool, nil
 }
@@ -97,7 +98,7 @@ func InfosFromTLSCert(pair tls.Certificate, now time.Time) ([]CertInfo, error) {
 	for i, der := range pair.Certificate {
 		c, err := x509.ParseCertificate(der)
 		if err != nil {
-			return nil, fmt.Errorf("解析证书链第 %d 张: %w", i, err)
+			return nil, fmt.Errorf(T("解析证书链第 %d 张: %w", "parse certificate #%d in chain: %w"), i, err)
 		}
 		out = append(out, InfoFromCert(c, now))
 	}
@@ -120,10 +121,10 @@ func Inspect(certFile, keyFile, caFile string) InspectResult {
 		res.ClientCert = &leaf
 		switch {
 		case leaf.Expired:
-			res.Error = "客户端证书已过期"
+			res.Error = T("客户端证书已过期", "client certificate expired")
 			res.ErrorClass = "expired"
 		case leaf.NotYetValid:
-			res.Error = "客户端证书尚未生效"
+			res.Error = T("客户端证书尚未生效", "client certificate not yet valid")
 			res.ErrorClass = "not_yet_valid"
 		default:
 			res.OK = true
@@ -165,7 +166,7 @@ func Inspect(certFile, keyFile, caFile string) InspectResult {
 	}); err != nil {
 		res.OK = false
 		res.CAVerified = false
-		res.Error = fmt.Sprintf("CA 校验失败: %v", err)
+		res.Error = fmt.Sprintf(T("CA 校验失败: %v", "CA verification failed: %v"), err)
 		res.ErrorClass = classify(err)
 		return res
 	}
@@ -180,17 +181,17 @@ func Inspect(certFile, keyFile, caFile string) InspectResult {
 func parseTarget(raw string) (hostport, serverName, path string, err error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return "", "", "", fmt.Errorf("未指定目标地址")
+		return "", "", "", errors.New(T("未指定目标地址", "no target address specified"))
 	}
 	if !strings.Contains(raw, "://") {
 		raw = "https://" + raw
 	}
 	u, err := parseURL(raw)
 	if err != nil {
-		return "", "", "", fmt.Errorf("目标地址无效: %w", err)
+		return "", "", "", fmt.Errorf(T("目标地址无效: %w", "invalid target address: %w"), err)
 	}
 	if u.Scheme != "https" && u.Scheme != "tls" {
-		return "", "", "", fmt.Errorf("目标必须是 https，当前为 %s", u.Scheme)
+		return "", "", "", fmt.Errorf(T("目标必须是 https，当前为 %s", "target must be https, got %s"), u.Scheme)
 	}
 	hostport = u.Host
 	if !strings.Contains(hostport, ":") {

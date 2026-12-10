@@ -2,6 +2,7 @@ package skill
 
 import (
 	"archive/zip"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,15 +23,15 @@ func ValidName(name string) bool {
 
 func Remove(skillsDir, dirName string) error {
 	if dirName == "" || dirName == "." || dirName == ".." || strings.Contains(dirName, string(os.PathSeparator)) {
-		return fmt.Errorf("非法技能目录名")
+		return errors.New(T("非法技能目录名", "invalid skill directory name"))
 	}
 	dest := filepath.Join(skillsDir, dirName)
 	if filepath.Dir(dest) != filepath.Clean(skillsDir) {
-		return fmt.Errorf("非法技能目录名")
+		return errors.New(T("非法技能目录名", "invalid skill directory name"))
 	}
 	if _, err := os.Stat(dest); err != nil {
 		if os.IsNotExist(err) {
-			return fmt.Errorf("技能目录不存在: %s", dirName)
+			return fmt.Errorf(T("技能目录不存在: %s", "skill directory not found: %s"), dirName)
 		}
 		return err
 	}
@@ -41,20 +42,20 @@ func Install(skillsDir, name, uri string) error {
 	name = strings.TrimSpace(name)
 	uri = strings.TrimSpace(uri)
 	if name == "" {
-		return fmt.Errorf("目录名不能为空")
+		return errors.New(T("目录名不能为空", "directory name is required"))
 	}
 	if !ValidName(name) {
-		return fmt.Errorf("目录名只能是小写字母、数字和连字符")
+		return errors.New(T("目录名只能是小写字母、数字和连字符", "directory name must be lowercase letters, digits and hyphens"))
 	}
 	if uri == "" {
-		return fmt.Errorf("URI 不能为空")
+		return errors.New(T("URI 不能为空", "URI is required"))
 	}
 	if err := os.MkdirAll(skillsDir, 0700); err != nil {
 		return err
 	}
 	dest := filepath.Join(skillsDir, name)
 	if _, err := os.Stat(dest); err == nil {
-		return fmt.Errorf("技能目录 %s 已存在", name)
+		return fmt.Errorf(T("技能目录 %s 已存在", "skill directory %s already exists"), name)
 	}
 
 	tmp, err := os.MkdirTemp("", "occonfig-skill-*")
@@ -84,7 +85,7 @@ func Install(skillsDir, name, uri string) error {
 	}
 	if p, ok := localPath(uri); ok {
 		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("已安装，但删除压缩包失败: %w", err)
+			return fmt.Errorf(T("已安装，但删除压缩包失败: %w", "installed, but failed to remove the archive: %w"), err)
 		}
 	}
 	return nil
@@ -93,24 +94,24 @@ func Install(skillsDir, name, uri string) error {
 func fetchZip(tmp, uri string) (string, error) {
 	if p, ok := localPath(uri); ok {
 		if _, err := os.Stat(p); err != nil {
-			return "", fmt.Errorf("读取 zip 失败: %w", err)
+			return "", fmt.Errorf(T("读取 zip 失败: %w", "failed to read zip: %w"), err)
 		}
 		return p, nil
 	}
 	u, err := url.Parse(uri)
 	if err != nil || u.Scheme == "" || u.Host == "" {
-		return "", fmt.Errorf("无效 URI: %s", uri)
+		return "", fmt.Errorf(T("无效 URI: %s", "invalid URI: %s"), uri)
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return "", fmt.Errorf("仅支持 http(s) 或本地 zip 路径")
+		return "", errors.New(T("仅支持 http(s) 或本地 zip 路径", "only http(s) or a local zip path is supported"))
 	}
 	resp, err := httpClient.Get(uri)
 	if err != nil {
-		return "", fmt.Errorf("下载失败: %w", err)
+		return "", fmt.Errorf(T("下载失败: %w", "download failed: %w"), err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("下载失败: HTTP %d", resp.StatusCode)
+		return "", fmt.Errorf(T("下载失败: HTTP %d", "download failed: HTTP %d"), resp.StatusCode)
 	}
 	out := filepath.Join(tmp, "skill.zip")
 	f, err := os.Create(out)
@@ -120,10 +121,10 @@ func fetchZip(tmp, uri string) (string, error) {
 	defer f.Close()
 	n, err := io.Copy(f, io.LimitReader(resp.Body, maxZipBytes+1))
 	if err != nil {
-		return "", fmt.Errorf("下载失败: %w", err)
+		return "", fmt.Errorf(T("下载失败: %w", "download failed: %w"), err)
 	}
 	if n > maxZipBytes {
-		return "", fmt.Errorf("zip 超过 %dMB 限制", maxZipBytes>>20)
+		return "", fmt.Errorf(T("zip 超过 %dMB 限制", "zip exceeds the %dMB limit"), maxZipBytes>>20)
 	}
 	return out, nil
 }
@@ -145,7 +146,7 @@ func localPath(uri string) (string, bool) {
 func unzip(src, dest string) error {
 	r, err := zip.OpenReader(src)
 	if err != nil {
-		return fmt.Errorf("不是有效的 zip: %w", err)
+		return fmt.Errorf(T("不是有效的 zip: %w", "not a valid zip: %w"), err)
 	}
 	defer r.Close()
 	dest = filepath.Clean(dest)
@@ -157,7 +158,7 @@ func unzip(src, dest string) error {
 		}
 		path := filepath.Join(dest, name)
 		if path != dest && !strings.HasPrefix(path, prefix) {
-			return fmt.Errorf("非法 zip 路径: %s", f.Name)
+			return fmt.Errorf(T("非法 zip 路径: %s", "illegal zip path: %s"), f.Name)
 		}
 		if f.FileInfo().IsDir() {
 			if err := os.MkdirAll(path, 0755); err != nil {
@@ -205,7 +206,7 @@ func findSkillRoot(extractDir string) (string, error) {
 		return "", err
 	}
 	if len(found) == 0 {
-		return "", fmt.Errorf("zip 中未找到 SKILL.md")
+		return "", errors.New(T("zip 中未找到 SKILL.md", "SKILL.md not found in zip"))
 	}
 	best := found[0]
 	bestDepth := strings.Count(best, string(os.PathSeparator))

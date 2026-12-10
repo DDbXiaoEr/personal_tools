@@ -47,8 +47,8 @@ func NewHandler(cfg Config, jsonOut bool) (http.Handler, error) {
 		return nil
 	}
 	proxy.ErrorHandler = func(w http.ResponseWriter, r *http.Request, err error) {
-		log.Printf("%s %s 代理失败: %v", r.RemoteAddr, r.URL.Path, err)
-		http.Error(w, "mTLS 代理失败: "+err.Error(), http.StatusBadGateway)
+		log.Printf(T("%s %s 代理失败: %v", "%s %s proxy failed: %v"), r.RemoteAddr, r.URL.Path, err)
+		http.Error(w, T("mTLS 代理失败: ", "mTLS proxy failed: ")+err.Error(), http.StatusBadGateway)
 	}
 
 	mux := http.NewServeMux()
@@ -73,9 +73,9 @@ func NewHandler(cfg Config, jsonOut bool) (http.Handler, error) {
 			body = FormatProbe(res)
 		}
 		_, _ = w.Write([]byte(body))
-		status := "成功"
+		status := T("成功", "ok")
 		if !res.OK {
-			status = "失败"
+			status = T("失败", "fail")
 		}
 		log.Printf("%s %s %s %dms %s", r.RemoteAddr, r.URL.Path, status, res.DurationMS, res.ErrorClass)
 	})

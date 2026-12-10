@@ -310,6 +310,6 @@ func (f *form) View() string {
 		}
 	}
 	b.WriteString("\n")
-	b.WriteString(helpStyle.Render("tab/shift+tab/↑↓ 切换字段 · ←→/空格 切换选项 · enter 触发按钮 · ctrl+s 应用 · esc 取消"))
+	b.WriteString(helpStyle.Render(T("tab/shift+tab/↑↓ 切换字段 · ←→/空格 切换选项 · enter 触发按钮 · ctrl+s 应用 · esc 取消", "tab/shift+tab/↑↓ move · ←→/space change option · enter press button · ctrl+s apply · esc cancel")))
 	return b.String()
 }

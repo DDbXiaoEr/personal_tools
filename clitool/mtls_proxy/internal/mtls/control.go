@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -93,7 +94,7 @@ func ServeControl(ctx context.Context, addr string) error {
 	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		return fmt.Errorf("控制台监听失败: %w", err)
+		return fmt.Errorf(T("控制台监听失败: %w", "console listen failed: %w"), err)
 	}
 	ctl := NewControl()
 	srv := &http.Server{
@@ -104,7 +105,7 @@ func ServeControl(ctx context.Context, addr string) error {
 	go func() {
 		errCh <- srv.Serve(ln)
 	}()
-	log.Printf("控制台 http://%s", ln.Addr().String())
+	log.Printf(T("控制台 http://%s", "console at http://%s"), ln.Addr().String())
 	select {
 	case <-ctx.Done():
 		ctl.Close()
@@ -141,13 +142,13 @@ func (c *Control) Handler() http.Handler {
 	})
 	mux.HandleFunc("POST /api/forwards", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-			writeJSON(w, http.StatusUnsupportedMediaType, map[string]any{"ok": false, "error": "需要 application/json"})
+			writeJSON(w, http.StatusUnsupportedMediaType, map[string]any{"ok": false, "error": T("需要 application/json", "application/json required")})
 			return
 		}
 		var req ForwardRequest
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20))
 		if err := dec.Decode(&req); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "请求解析失败: " + err.Error()})
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": T("请求解析失败: ", "failed to parse request: ") + err.Error()})
 			return
 		}
 		fw, err := c.Add(req)
@@ -159,13 +160,13 @@ func (c *Control) Handler() http.Handler {
 	})
 	mux.HandleFunc("PUT /api/forwards/{id}", func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Content-Type"), "application/json") {
-			writeJSON(w, http.StatusUnsupportedMediaType, map[string]any{"ok": false, "error": "需要 application/json"})
+			writeJSON(w, http.StatusUnsupportedMediaType, map[string]any{"ok": false, "error": T("需要 application/json", "application/json required")})
 			return
 		}
 		var req ForwardRequest
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20))
 		if err := dec.Decode(&req); err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "请求解析失败: " + err.Error()})
+			writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": T("请求解析失败: ", "failed to parse request: ") + err.Error()})
 			return
 		}
 		fw, err := c.Update(r.PathValue("id"), req)
@@ -215,7 +216,7 @@ func (c *Control) Add(req ForwardRequest) (ForwardStatus, error) {
 	if !portZero(listen) {
 		for _, run := range c.runs {
 			if run.listen == listen {
-				return ForwardStatus{}, fmt.Errorf("监听地址 %s 已被配置 %s 使用", listen, run.label())
+				return ForwardStatus{}, fmt.Errorf(T("监听地址 %s 已被配置 %s 使用", "listen address %s already used by forward %s"), listen, run.label())
 			}
 		}
 	}
@@ -245,7 +246,7 @@ func (c *Control) Update(id string, req ForwardRequest) (ForwardStatus, error) {
 	run := c.runs[id]
 	if run == nil {
 		c.mu.Unlock()
-		return ForwardStatus{}, fmt.Errorf("未找到转发 %s", id)
+		return ForwardStatus{}, fmt.Errorf(T("未找到转发 %s", "forward %s not found"), id)
 	}
 	if !portZero(listen) {
 		for otherID, other := range c.runs {
@@ -254,7 +255,7 @@ func (c *Control) Update(id string, req ForwardRequest) (ForwardStatus, error) {
 			}
 			if other.listen == listen {
 				c.mu.Unlock()
-				return ForwardStatus{}, fmt.Errorf("监听地址 %s 已被配置 %s 使用", listen, other.label())
+				return ForwardStatus{}, fmt.Errorf(T("监听地址 %s 已被配置 %s 使用", "listen address %s already used by forward %s"), listen, other.label())
 			}
 		}
 	}
@@ -280,7 +281,7 @@ func (c *Control) Update(id string, req ForwardRequest) (ForwardStatus, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.runs[id] != run {
-		return ForwardStatus{}, fmt.Errorf("转发 %s 已被删除", id)
+		return ForwardStatus{}, fmt.Errorf(T("转发 %s 已被删除", "forward %s deleted"), id)
 	}
 	run.name = strings.TrimSpace(req.Name)
 	run.mode = mode
@@ -296,10 +297,10 @@ func (c *Control) StartForward(id string) (ForwardStatus, error) {
 	defer c.mu.Unlock()
 	run := c.runs[id]
 	if run == nil {
-		return ForwardStatus{}, fmt.Errorf("未找到转发 %s", id)
+		return ForwardStatus{}, fmt.Errorf(T("未找到转发 %s", "forward %s not found"), id)
 	}
 	if run.running {
-		return run.status(time.Now()), fmt.Errorf("转发 %s 已在运行", run.label())
+		return run.status(time.Now()), fmt.Errorf(T("转发 %s 已在运行", "forward %s already running"), run.label())
 	}
 
 	var h http.Handler
@@ -315,7 +316,7 @@ func (c *Control) StartForward(id string) (ForwardStatus, error) {
 	}
 	ln, err := net.Listen("tcp", run.listen)
 	if err != nil {
-		run.err = fmt.Sprintf("监听 %s 失败: %v", run.listen, err)
+		run.err = fmt.Sprintf(T("监听 %s 失败: %v", "listen on %s failed: %v"), run.listen, err)
 		return run.status(time.Now()), fmt.Errorf("%s", run.err)
 	}
 
@@ -327,7 +328,7 @@ func (c *Control) StartForward(id string) (ForwardStatus, error) {
 	run.done = make(chan struct{})
 	run.err = ""
 	run.cert = certInfoOf(run.cfg)
-	log.Printf("转发 %s 已启动：%s %s -> %s", run.label(), strings.ToUpper(run.mode), run.actual, run.cfg.Target)
+	log.Printf(T("转发 %s 已启动：%s %s -> %s", "forward %s started: %s %s -> %s"), run.label(), strings.ToUpper(run.mode), run.actual, run.cfg.Target)
 
 	go c.serveRun(ctx, ln, run, h)
 	return run.status(time.Now()), nil
@@ -348,7 +349,7 @@ func (c *Control) serveRun(ctx context.Context, ln net.Listener, run *controlRun
 		run.cancel = nil
 		if err != nil {
 			run.err = err.Error()
-			log.Printf("转发 %s 退出: %v", run.label(), err)
+			log.Printf(T("转发 %s 退出: %v", "forward %s exited: %v"), run.label(), err)
 		}
 	}
 	done := run.done
@@ -361,7 +362,7 @@ func (c *Control) StopForward(id string) (ForwardStatus, error) {
 	run := c.runs[id]
 	if run == nil {
 		c.mu.Unlock()
-		return ForwardStatus{}, fmt.Errorf("未找到转发 %s", id)
+		return ForwardStatus{}, fmt.Errorf(T("未找到转发 %s", "forward %s not found"), id)
 	}
 	c.mu.Unlock()
 	c.stopRun(run)
@@ -376,7 +377,7 @@ func (c *Control) DeleteForward(id string) error {
 	run := c.runs[id]
 	if run == nil {
 		c.mu.Unlock()
-		return fmt.Errorf("未找到转发 %s", id)
+		return fmt.Errorf(T("未找到转发 %s", "forward %s not found"), id)
 	}
 	c.mu.Unlock()
 
@@ -502,15 +503,15 @@ func (req ForwardRequest) toConfig() (Config, string, string, error) {
 		mode = "http"
 	}
 	if mode != "http" && mode != "tcp" {
-		return Config{}, "", "", fmt.Errorf("模式必须是 http 或 tcp")
+		return Config{}, "", "", errors.New(T("模式必须是 http 或 tcp", "mode must be http or tcp"))
 	}
 	target := strings.TrimSpace(req.Target)
 	if target == "" {
-		return Config{}, "", "", fmt.Errorf("请填写目标地址")
+		return Config{}, "", "", errors.New(T("请填写目标地址", "target address is required"))
 	}
 	listen := strings.TrimSpace(req.Listen)
 	if listen == "" {
-		return Config{}, "", "", fmt.Errorf("请填写本地监听端口")
+		return Config{}, "", "", errors.New(T("请填写本地监听端口", "local listen port is required"))
 	}
 	normListen, err := normalizeListen(listen)
 	if err != nil {
@@ -592,5 +593,5 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 func methodNotAllowed(w http.ResponseWriter) {
-	writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "方法不允许"})
+	writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": T("方法不允许", "method not allowed")})
 }

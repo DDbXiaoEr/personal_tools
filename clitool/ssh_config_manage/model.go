@@ -69,15 +69,15 @@ type model struct {
 func newModel(path string, cfg *sshconfig.Config) model {
 	m := model{path: path, cfg: cfg, width: 80, height: 24, collapsed: map[string]bool{}}
 	m.extra = textarea.New()
-	m.extra.Placeholder = "每行一条，例如：\nForwardAgent yes\nLocalForward 8080 localhost:80"
+	m.extra.Placeholder = T("每行一条，例如：\nForwardAgent yes\nLocalForward 8080 localhost:80", "One per line, e.g.:\nForwardAgent yes\nLocalForward 8080 localhost:80")
 	m.extra.ShowLineNumbers = false
 	m.extra.SetHeight(4)
 	m.bulkHosts = textarea.New()
-	m.bulkHosts.Placeholder = "每行一台，例如：\nweb-1 10.0.0.1\nweb-2 10.0.0.2 root 22\n10.0.0.3"
+	m.bulkHosts.Placeholder = T("每行一台，例如：\nweb-1 10.0.0.1\nweb-2 10.0.0.2 root 22\n10.0.0.3", "One host per line, e.g.:\nweb-1 10.0.0.1\nweb-2 10.0.0.2 root 22\n10.0.0.3")
 	m.bulkHosts.ShowLineNumbers = false
 	m.bulkHosts.SetHeight(8)
 	m.groupNewInput = textinput.New()
-	m.groupNewInput.Placeholder = "例如：prod"
+	m.groupNewInput.Placeholder = T("例如：prod", "e.g. prod")
 	m.groupNewInput.Prompt = ""
 	m.groupNewInput.CharLimit = 64
 	m.clampCursor()
@@ -88,13 +88,13 @@ func (m model) Init() tea.Cmd { return nil }
 
 func (m *model) newInputs() {
 	defs := []struct{ label, placeholder string }{
-		{"Host (别名)", "myserver"},
+		{T("Host (别名)", "Host (alias)"), "myserver"},
 		{"HostName", "192.168.1.10"},
 		{"User", "root"},
 		{"Port", "22"},
 		{"IdentityFile", "~/.ssh/id_rsa"},
 		{"ProxyJump", "bastion"},
-		{"分组", "prod，←/→ 选择分组，留空为未分组"},
+		{T("分组", "Group"), T("prod，←/→ 选择分组，留空为未分组", "prod, ←/→ select, empty = ungrouped")},
 	}
 	m.inputs = make([]textinput.Model, len(defs))
 	m.labels = make([]string, len(defs))
@@ -231,7 +231,7 @@ func (m model) hostRow(i int) listRow {
 func (m model) listRows() []listRow {
 	var rows []listRow
 	if len(m.cfg.Templates) > 0 {
-		rows = append(rows, listRow{kind: rowSection, name: "── 模板 ──"})
+		rows = append(rows, listRow{kind: rowSection, name: T("── 模板 ──", "── Templates ──")})
 		for i, t := range m.cfg.Templates {
 			rows = append(rows, listRow{kind: rowTemplate, tmplIdx: i, name: t.Name, detail: templateDetail(t)})
 		}
@@ -239,7 +239,7 @@ func (m model) listRows() []listRow {
 	if len(m.cfg.Hosts) == 0 {
 		return rows
 	}
-	rows = append(rows, listRow{kind: rowSection, name: "── 主机 ──"})
+	rows = append(rows, listRow{kind: rowSection, name: T("── 主机 ──", "── Hosts ──")})
 	groups := m.cfg.Groups()
 	if len(groups) == 0 {
 		for i := range m.cfg.Hosts {
@@ -387,7 +387,7 @@ func (m *model) toggleGroup() {
 	m.clampCursor()
 }
 
-const groupNewEntry = "＋ 新建分组…"
+var groupNewEntry = T("＋ 新建分组…", "＋ New group…")
 
 func (m *model) startGroupSelect() {
 	m.groupSel = map[int]bool{}
@@ -450,9 +450,9 @@ func (m *model) applyGroupMove(group string) {
 	m.dirty = true
 	m.mode = modeList
 	if group == "" {
-		m.msg = fmt.Sprintf("已将 %d 台主机移出分组，按 s 保存到文件", count)
+		m.msg = fmt.Sprintf(T("已将 %d 台主机移出分组，按 s 保存到文件", "Moved %d hosts out of groups, press 's' to save"), count)
 	} else {
-		m.msg = fmt.Sprintf("已将 %d 台主机移至分组 %s，按 s 保存到文件", count, group)
+		m.msg = fmt.Sprintf(T("已将 %d 台主机移至分组 %s，按 s 保存到文件", "Moved %d hosts to group %s, press 's' to save"), count, group)
 	}
 	m.isErr = false
 }
@@ -500,10 +500,10 @@ func (m *model) startNewHost(tpl *sshconfig.Template) {
 	}
 	m.loadHostIntoForm(h)
 	if tpl != nil {
-		m.inputs[0].Placeholder = "留空则使用主机名/IP"
+		m.inputs[0].Placeholder = T("留空则使用主机名/IP", "Empty to use host/IP")
 		m.focus = 1
 		m.focusHostInputs()
-		m.msg = "已套用模板 " + tpl.Name + "，填写 HostName 后按 ctrl+s 保存"
+		m.msg = T("已套用模板 ", "Applied template ") + tpl.Name + T("，填写 HostName 后按 ctrl+s 保存", ", set HostName then press ctrl+s to save")
 		m.isErr = false
 	}
 }
@@ -520,7 +520,7 @@ func (m *model) focusHostInputs() {
 
 func (m *model) newTemplateInputs() {
 	defs := []struct{ label, placeholder string }{
-		{"模板名", "prod"},
+		{T("模板名", "Template"), "prod"},
 		{"User", "root"},
 		{"Port", "22"},
 		{"IdentityFile", "~/.ssh/id_rsa"},
@@ -600,12 +600,12 @@ func (m *model) startTemplateFromHost(h *sshconfig.Host) {
 func (m *model) submitTemplate() {
 	name := strings.TrimSpace(m.templateInputs[0].Value())
 	if name == "" {
-		m.msg = "模板名不能为空"
+		m.msg = T("模板名不能为空", "Template name required")
 		m.isErr = true
 		return
 	}
 	if m.templateEditing < 0 && m.cfg.HasTemplate(name) {
-		m.msg = fmt.Sprintf("模板 %q 已存在", name)
+		m.msg = fmt.Sprintf(T("模板 %q 已存在", "Template %q exists"), name)
 		m.isErr = true
 		return
 	}
@@ -624,7 +624,7 @@ func (m *model) submitTemplate() {
 	}
 	m.dirty = true
 	m.mode = modeList
-	m.msg = "模板已更新，按 s 保存到文件"
+	m.msg = T("模板已更新，按 s 保存到文件", "Template updated, press 's' to save to file")
 	m.isErr = false
 }
 
@@ -712,7 +712,7 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, textinput.Blink
 	case "t":
 		if len(m.cfg.Templates) == 0 {
-			m.msg = "暂无模板，按 n 新建模板"
+			m.msg = T("暂无模板，按 n 新建模板", "No templates yet, press 'n' to create")
 			m.isErr = false
 			return m, nil
 		}
@@ -730,7 +730,7 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.startTemplateFromHost(m.cfg.Hosts[index])
 			return m, textinput.Blink
 		}
-		m.msg = "请先选择一台主机"
+		m.msg = T("请先选择一台主机", "Select a host first")
 		m.isErr = false
 	case "c":
 		if index, ok := m.selectedHost(); ok {
@@ -743,7 +743,7 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.loadHostIntoForm(dup)
 			return m, textinput.Blink
 		}
-		m.msg = "请先选择一台主机"
+		m.msg = T("请先选择一台主机", "Select a host first")
 		m.isErr = false
 	case "A":
 		m.mode = modeBulk
@@ -752,7 +752,7 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, textinput.Blink
 	case "m":
 		if len(m.cfg.Hosts) == 0 {
-			m.msg = "暂无主机，按 'a' 新增"
+			m.msg = T("暂无主机，按 'a' 新增", "No hosts yet, press 'a' to add")
 			m.isErr = false
 			return m, nil
 		}
@@ -782,7 +782,7 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		} else if _, ok := m.selectedHost(); ok {
 			m.mode = modeConfirmDelete
 		} else {
-			m.msg = "光标在分组行，按 space 折叠或展开"
+			m.msg = T("光标在分组行，按 space 折叠或展开", "On a group row, press space to toggle")
 			m.isErr = false
 		}
 	case "s":
@@ -808,14 +808,14 @@ func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if index, ok := m.selectedTemplate(); ok {
 				m.cfg.Templates = append(m.cfg.Templates[:index], m.cfg.Templates[index+1:]...)
 				m.dirty = true
-				m.msg = "已删除模板，按 s 保存"
+				m.msg = T("已删除模板，按 s 保存", "Deleted template, press 's' to save")
 				m.isErr = false
 			}
 		case modeConfirmDelete:
 			if index, ok := m.selectedHost(); ok {
 				m.cfg.Hosts = append(m.cfg.Hosts[:index], m.cfg.Hosts[index+1:]...)
 				m.dirty = true
-				m.msg = "已删除，按 s 保存"
+				m.msg = T("已删除，按 s 保存", "Deleted, press 's' to save")
 				m.isErr = false
 			}
 		}
@@ -836,7 +836,7 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "ctrl+s":
 		h := m.buildHostFromForm()
 		if m.editing == nil && m.cfg.HasHost(h.Name) {
-			m.msg = fmt.Sprintf("别名 %q 已存在", h.Name)
+			m.msg = fmt.Sprintf(T("别名 %q 已存在", "Alias %q exists"), h.Name)
 			m.isErr = true
 			return m, nil
 		}
@@ -856,7 +856,7 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.dirty = true
 		m.mode = modeList
-		m.msg = "已更新，按 s 保存到文件"
+		m.msg = T("已更新，按 s 保存到文件", "Updated, press 's' to save to file")
 		m.isErr = false
 		return m, nil
 	case "tab", "down":
@@ -1047,7 +1047,7 @@ func (m model) updateGroupSelect(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if len(m.groupTarget) == 0 {
-			m.msg = "请先用 space 勾选要移动的主机"
+			m.msg = T("请先用 space 勾选要移动的主机", "Select hosts with space first")
 			m.isErr = false
 			return m, nil
 		}
@@ -1096,7 +1096,7 @@ func (m model) updateGroupNew(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "enter":
 		name := strings.TrimSpace(m.groupNewInput.Value())
 		if name == "" {
-			m.msg = "分组名不能为空"
+			m.msg = T("分组名不能为空", "Group name required")
 			m.isErr = true
 			return m, nil
 		}
@@ -1116,7 +1116,7 @@ func (m *model) submitBulk() error {
 	}
 	for _, e := range entries {
 		if m.cfg.HasHost(e.Alias) {
-			return fmt.Errorf("别名 %q 已存在", e.Alias)
+			return fmt.Errorf(T("别名 %q 已存在", "Alias %q exists"), e.Alias)
 		}
 	}
 	shared := m.bulkSharedOptions()
@@ -1126,7 +1126,7 @@ func (m *model) submitBulk() error {
 	m.selectHost(len(m.cfg.Hosts) - 1)
 	m.dirty = true
 	m.mode = modeList
-	m.msg = fmt.Sprintf("已添加 %d 台主机，按 s 保存到文件", len(entries))
+	m.msg = fmt.Sprintf(T("已添加 %d 台主机，按 s 保存到文件", "Added %d hosts, press 's' to save to file"), len(entries))
 	m.isErr = false
 	return nil
 }
@@ -1145,12 +1145,12 @@ func (m *model) bulkSharedOptions() []sshconfig.Option {
 
 func (m *model) save() {
 	if err := m.cfg.SaveFile(m.path); err != nil {
-		m.msg = "保存失败: " + err.Error()
+		m.msg = T("保存失败: ", "Save failed: ") + err.Error()
 		m.isErr = true
 		return
 	}
 	m.dirty = false
-	m.msg = "已保存到 " + m.path
+	m.msg = T("已保存到 ", "Saved to ") + m.path
 	m.isErr = false
 }
 
@@ -1173,17 +1173,17 @@ func (m model) View() string {
 	case modeConfirmDelete:
 		base := m.listView()
 		if index, ok := m.selectedHost(); ok {
-			return base + "\n\n" + errStyle.Render(fmt.Sprintf("确定删除 %q ? 再按 d 或 y 确认，其他键取消", m.cfg.Hosts[index].Name))
+			return base + "\n\n" + errStyle.Render(fmt.Sprintf(T("确定删除 %q ? 再按 d 或 y 确认，其他键取消", "Delete %q? Press d or y again to confirm, other key cancels"), m.cfg.Hosts[index].Name))
 		}
 		return base
 	case modeConfirmDeleteTemplate:
 		base := m.listView()
 		if index, ok := m.selectedTemplate(); ok {
-			return base + "\n\n" + errStyle.Render(fmt.Sprintf("确定删除模板 %q ? 再按 d 或 y 确认，其他键取消", m.cfg.Templates[index].Name))
+			return base + "\n\n" + errStyle.Render(fmt.Sprintf(T("确定删除模板 %q ? 再按 d 或 y 确认，其他键取消", "Delete template %q? Press d or y again to confirm, other key cancels"), m.cfg.Templates[index].Name))
 		}
 		return base
 	case modeConfirmQuit:
-		return m.listView() + "\n\n" + errStyle.Render("有未保存的修改，确定退出 ? (y/n)")
+		return m.listView() + "\n\n" + errStyle.Render(T("有未保存的修改，确定退出 ? (y/n)", "Unsaved changes, quit anyway? (y/n)"))
 	default:
 		return m.listView()
 	}
@@ -1200,7 +1200,7 @@ func (m model) listView() string {
 	b.WriteString("\n\n")
 
 	if m.totalItems() == 0 {
-		b.WriteString(dimStyle.Render("暂无条目，按 'a' 新增主机，按 'n' 新建模板。"))
+		b.WriteString(dimStyle.Render(T("暂无条目，按 'a' 新增主机，按 'n' 新建模板。", "No entries yet, press 'a' to add host, 'n' for template.")))
 		b.WriteString("\n")
 	}
 
@@ -1255,17 +1255,17 @@ func (m model) listView() string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("a 新增 · n 新建模板 · t 模板主机 · T 存为模板 · A 批量 · c 复制 · m 移动分组"))
+	b.WriteString(helpStyle.Render(T("a 新增 · n 新建模板 · t 模板主机 · T 存为模板 · A 批量 · c 复制 · m 移动分组", "a add · n new template · t from template · T as template · A bulk · c copy · m move group")))
 	b.WriteString("\n")
-	b.WriteString(helpStyle.Render("↑/↓ 选择 · space/z 折叠或展开分组 · enter/e 编辑 · 连按 d 删除 · s 保存 · q 退出"))
+	b.WriteString(helpStyle.Render(T("↑/↓ 选择 · space/z 折叠或展开分组 · enter/e 编辑 · 连按 d 删除 · s 保存 · q 退出", "↑/↓ select · space/z toggle group · enter/e edit · dd delete · s save · q quit")))
 	return b.String()
 }
 
 func (m model) groupSelectView() string {
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("移动主机到分组"))
+	b.WriteString(titleStyle.Render(T("移动主机到分组", "Move hosts to group")))
 	b.WriteString("\n\n")
-	b.WriteString(dimStyle.Render(fmt.Sprintf("已选 %d / %d 台，space 勾选或取消，选好后按 enter 选择目标分组。", len(m.groupSel), len(m.cfg.Hosts))))
+	b.WriteString(dimStyle.Render(fmt.Sprintf(T("已选 %d / %d 台，space 勾选或取消，选好后按 enter 选择目标分组。", "%d / %d selected, space to toggle, enter to pick target group."), len(m.groupSel), len(m.cfg.Hosts))))
 	b.WriteString("\n\n")
 
 	total := len(m.cfg.Hosts)
@@ -1304,15 +1304,15 @@ func (m model) groupSelectView() string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("↑/↓ 选择 · space 勾选 · a 全选/清空 · enter 下一步 · esc 取消"))
+	b.WriteString(helpStyle.Render(T("↑/↓ 选择 · space 勾选 · a 全选/清空 · enter 下一步 · esc 取消", "↑/↓ select · space toggle · a all/none · enter next · esc cancel")))
 	return b.String()
 }
 
 func (m model) groupPickView() string {
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("移动到分组"))
+	b.WriteString(titleStyle.Render(T("移动到分组", "Move to group")))
 	b.WriteString("\n\n")
-	b.WriteString(dimStyle.Render(fmt.Sprintf("将已选 %d 台主机移动到所选分组。", len(m.groupTarget))))
+	b.WriteString(dimStyle.Render(fmt.Sprintf(T("将已选 %d 台主机移动到所选分组。", "Move %d selected hosts to the chosen group."), len(m.groupTarget))))
 	b.WriteString("\n\n")
 
 	entries := m.groupPickEntries()
@@ -1331,7 +1331,7 @@ func (m model) groupPickView() string {
 	for i := start; i < end; i++ {
 		text := entries[i]
 		if text == sshconfig.GroupUngrouped {
-			text = "未分组（移出分组）"
+			text = T("未分组（移出分组）", "Ungrouped (remove)")
 		}
 		if i == m.groupPickCursor {
 			b.WriteString(selectedStyle.Render("› " + text))
@@ -1351,24 +1351,24 @@ func (m model) groupPickView() string {
 		b.WriteString(errStyle.Render(m.msg))
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("↑/↓ 选择 · enter 确认 · esc 取消"))
+	b.WriteString(helpStyle.Render(T("↑/↓ 选择 · enter 确认 · esc 取消", "↑/↓ select · enter confirm · esc cancel")))
 	return b.String()
 }
 
 func (m model) groupNewView() string {
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("新建分组"))
+	b.WriteString(titleStyle.Render(T("新建分组", "New group")))
 	b.WriteString("\n\n")
-	b.WriteString(dimStyle.Render(fmt.Sprintf("为已选 %d 台主机创建新分组；与现有分组同名会并入该分组。", len(m.groupTarget))))
+	b.WriteString(dimStyle.Render(fmt.Sprintf(T("为已选 %d 台主机创建新分组；与现有分组同名会并入该分组。", "Create a new group for %d selected hosts; same name merges into it."), len(m.groupTarget))))
 	b.WriteString("\n\n")
-	b.WriteString(labelStyle.Render("分组名"))
+	b.WriteString(labelStyle.Render(T("分组名", "Group name")))
 	b.WriteString(m.groupNewInput.View())
 	b.WriteString("\n\n")
 	if m.msg != "" && m.isErr {
 		b.WriteString(errStyle.Render(m.msg))
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("enter 确认 · esc 返回"))
+	b.WriteString(helpStyle.Render(T("enter 确认 · esc 返回", "enter confirm · esc back")))
 	return b.String()
 }
 
@@ -1394,11 +1394,11 @@ func templateDetail(t *sshconfig.Template) string {
 
 func (m model) templatePickView() string {
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("从模板创建主机"))
+	b.WriteString(titleStyle.Render(T("从模板创建主机", "New host from template")))
 	b.WriteString("\n\n")
-	b.WriteString(dimStyle.Render("选择模板后进入编辑界面，User/Port/IdentityFile 自动带入。"))
+	b.WriteString(dimStyle.Render(T("选择模板后进入编辑界面，User/Port/IdentityFile 自动带入。", "Pick a template to edit; User/Port/IdentityFile pre-filled.")))
 	b.WriteString("\n")
-	b.WriteString(dimStyle.Render("只需填写 HostName（IP 或主机名），别名留空会自动使用 HostName。"))
+	b.WriteString(dimStyle.Render(T("只需填写 HostName（IP 或主机名），别名留空会自动使用 HostName。", "Only HostName (IP or host) is required; empty alias uses HostName.")))
 	b.WriteString("\n\n")
 
 	rows := make([]string, 0, len(m.cfg.Templates))
@@ -1406,7 +1406,7 @@ func (m model) templatePickView() string {
 		rows = append(rows, fmt.Sprintf("◆ %-20s %s", t.Name, templateDetail(t)))
 	}
 	if len(rows) == 0 {
-		b.WriteString(dimStyle.Render("暂无模板，按 n 新建模板。"))
+		b.WriteString(dimStyle.Render(T("暂无模板，按 n 新建模板。", "No templates yet, press 'n' to create.")))
 		b.WriteString("\n")
 	}
 	visible := m.height - 10
@@ -1433,15 +1433,15 @@ func (m model) templatePickView() string {
 	}
 
 	b.WriteString("\n")
-	b.WriteString(helpStyle.Render("↑/↓ 选择 · enter 使用 · esc 取消"))
+	b.WriteString(helpStyle.Render(T("↑/↓ 选择 · enter 使用 · esc 取消", "↑/↓ select · enter use · esc cancel")))
 	return b.String()
 }
 
 func (m model) templateFormView() string {
 	var b strings.Builder
-	action := "新增模板"
+	action := T("新增模板", "New template")
 	if m.templateEditing >= 0 {
-		action = "编辑模板: " + m.cfg.Templates[m.templateEditing].Name
+		action = T("编辑模板: ", "Edit template: ") + m.cfg.Templates[m.templateEditing].Name
 	}
 	b.WriteString(titleStyle.Render(action))
 	b.WriteString("\n\n")
@@ -1465,15 +1465,15 @@ func (m model) templateFormView() string {
 		b.WriteString(errStyle.Render(m.msg))
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("tab/shift+tab 切换 · ctrl+s 确认 · esc 取消"))
+	b.WriteString(helpStyle.Render(T("tab/shift+tab 切换 · ctrl+s 确认 · esc 取消", "tab/shift+tab switch · ctrl+s save · esc cancel")))
 	return b.String()
 }
 
 func (m model) formView() string {
 	var b strings.Builder
-	action := "新增主机"
+	action := T("新增主机", "New host")
 	if m.editing != nil {
-		action = "编辑主机: " + m.editing.Name
+		action = T("编辑主机: ", "Edit host: ") + m.editing.Name
 	}
 	b.WriteString(titleStyle.Render(action))
 	b.WriteString("\n\n")
@@ -1493,7 +1493,7 @@ func (m model) formView() string {
 		label = focusedLabel
 	}
 	b.WriteString("\n")
-	b.WriteString(label.Render("其他选项"))
+	b.WriteString(label.Render(T("其他选项", "Other options")))
 	b.WriteString("\n")
 	b.WriteString(m.extra.View())
 	b.WriteString("\n")
@@ -1505,17 +1505,17 @@ func (m model) formView() string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("tab/shift+tab 切换 · ctrl+s 确认 · esc 取消"))
+	b.WriteString(helpStyle.Render(T("tab/shift+tab 切换 · ctrl+s 确认 · esc 取消", "tab/shift+tab switch · ctrl+s save · esc cancel")))
 	return b.String()
 }
 
 func (m model) bulkView() string {
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("批量新增主机"))
+	b.WriteString(titleStyle.Render(T("批量新增主机", "Bulk add hosts")))
 	b.WriteString("\n\n")
-	b.WriteString(dimStyle.Render("公共选项应用到每一台；主机行可覆盖 User / Port。"))
+	b.WriteString(dimStyle.Render(T("公共选项应用到每一台；主机行可覆盖 User / Port。", "Shared options apply to all; host lines can override User / Port.")))
 	b.WriteString("\n")
-	b.WriteString(dimStyle.Render("每行格式：别名 [主机 [用户 [端口]]]，仅填一项时别名与 HostName 相同。"))
+	b.WriteString(dimStyle.Render(T("每行格式：别名 [主机 [用户 [端口]]]，仅填一项时别名与 HostName 相同。", "Each line: alias [host [user [port]]]; one value only means alias = HostName.")))
 	b.WriteString("\n\n")
 
 	for i, in := range m.bulkInputs {
@@ -1533,7 +1533,7 @@ func (m model) bulkView() string {
 		label = focusedLabel
 	}
 	b.WriteString("\n")
-	b.WriteString(label.Render("主机列表"))
+	b.WriteString(label.Render(T("主机列表", "Hosts")))
 	b.WriteString("\n")
 	b.WriteString(m.bulkHosts.View())
 	b.WriteString("\n")
@@ -1541,6 +1541,6 @@ func (m model) bulkView() string {
 		b.WriteString(errStyle.Render(m.msg))
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("tab/shift+tab 切换 · ctrl+s 确认 · esc 取消"))
+	b.WriteString(helpStyle.Render(T("tab/shift+tab 切换 · ctrl+s 确认 · esc 取消", "tab/shift+tab switch · ctrl+s save · esc cancel")))
 	return b.String()
 }

@@ -231,7 +231,7 @@ func (m *model) cycleEnv(delta int) bool {
 	}
 	m.dirty[m.tab] = true
 	cur, total := it.ValueIndex()
-	m.setOK(fmt.Sprintf("%s → %s  (%d/%d)，按 s 保存", it.Name, it.Value, cur, total))
+	m.setOK(fmt.Sprintf(T("%s → %s  (%d/%d)，按 s 保存", "%s → %s  (%d/%d), press 's' to save"), it.Name, it.Value, cur, total))
 	return true
 }
 
@@ -276,35 +276,35 @@ func (m *model) startSwitchShell() {
 func (m *model) switchShell(shell string) {
 	store, err := shellrc.Load(m.dir, shell)
 	if err != nil {
-		m.setErr("切换失败: " + err.Error())
+		m.setErr(T("切换失败: ", "switch failed: ") + err.Error())
 		return
 	}
 	m.store = store
 	m.dirty = map[shellrc.Kind]bool{}
 	m.cursor = 0
-	m.setOK("已切换到 " + store.Shell)
+	m.setOK(T("已切换到 ", "switched to ") + store.Shell)
 }
 
 func (m *model) reload() {
 	store, err := shellrc.Load(m.dir, m.store.Shell)
 	if err != nil {
-		m.setErr("重载失败: " + err.Error())
+		m.setErr(T("重载失败: ", "reload failed: ") + err.Error())
 		return
 	}
 	m.store = store
 	m.dirty = map[shellrc.Kind]bool{}
 	m.clampCursor()
-	m.setOK("已从文件重载")
+	m.setOK(T("已从文件重载", "Reloaded from file"))
 }
 
 func (m *model) save() {
 	f := m.file()
 	if err := f.Save(); err != nil {
-		m.setErr("保存失败: " + err.Error())
+		m.setErr(T("保存失败: ", "save failed: ") + err.Error())
 		return
 	}
 	m.dirty[m.tab] = false
-	m.setOK("已保存到 " + f.Path)
+	m.setOK(T("已保存到 ", "Saved to ") + f.Path)
 }
 
 func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -333,7 +333,7 @@ func (m *model) deleteCurrent() {
 	m.file().Items = append(items[:m.cursor], items[m.cursor+1:]...)
 	m.dirty[m.tab] = true
 	m.clampCursor()
-	m.setOK("已删除 " + name + "，按 s 保存")
+	m.setOK(T("已删除 ", "Deleted ") + name + T("，按 s 保存", ", press 's' to save"))
 }
 
 func (m *model) startAdd() {
@@ -368,13 +368,13 @@ func (m *model) buildForm(it *shellrc.Item) {
 	f := form{}
 	switch m.tab {
 	case shellrc.KindAlias:
-		title := "新增别名"
+		title := T("新增别名", "Add alias")
 		if it != nil {
-			title = "编辑别名: " + it.Name
+			title = T("编辑别名: ", "Edit alias: ") + it.Name
 		}
-		name := newText("名称", "ll")
-		cmd := newText("命令", "ls -la")
-		category := newText("分类", "文件与目录")
+		name := newText(T("名称", "Name"), "ll")
+		cmd := newText(T("命令", "Command"), "ls -la")
+		category := newText(T("分类", "Category"), T("文件与目录", "Files & dirs"))
 		if it != nil {
 			name.setText(it.Name)
 			cmd.setText(it.Value)
@@ -385,12 +385,12 @@ func (m *model) buildForm(it *shellrc.Item) {
 		f.title = title
 		f.add(category, name, cmd)
 	case shellrc.KindEnv:
-		title := "新增环境变量"
+		title := T("新增环境变量", "Add env var")
 		if it != nil {
 			if it.Style == shellrc.StylePath {
-				title = "编辑 PATH: " + it.Value
+				title = T("编辑 PATH: ", "Edit PATH: ") + it.Value
 			} else {
-				title = "编辑环境变量: " + it.DisplayName()
+				title = T("编辑环境变量: ", "Edit env var: ") + it.DisplayName()
 			}
 		}
 		styleIdx := 0
@@ -404,12 +404,12 @@ func (m *model) buildForm(it *shellrc.Item) {
 				styleIdx = 3
 			}
 		}
-		category := newText("分类", "Go")
-		style := newChoice("类型", []string{"export", "assign", "snippet", "path"}, styleIdx)
-		name := newText("名称", "GOPATH")
-		value := newText("值", "$HOME/bin:$PATH")
-		body := newArea("内容", "[ -s \"$NVM_DIR/nvm.sh\" ] && . \"$NVM_DIR/nvm.sh\"", 8)
-		alts := newArea("备选值", "每行一个，例如：\nhttp://127.0.0.1:7890\nsocks5://127.0.0.1:1080", 5)
+		category := newText(T("分类", "Category"), "Go")
+		style := newChoice(T("类型", "Type"), []string{"export", "assign", "snippet", "path"}, styleIdx)
+		name := newText(T("名称", "Name"), "GOPATH")
+		value := newText(T("值", "Value"), "$HOME/bin:$PATH")
+		body := newArea(T("内容", "Content"), "[ -s \"$NVM_DIR/nvm.sh\" ] && . \"$NVM_DIR/nvm.sh\"", 8)
+		alts := newArea(T("备选值", "Alternates"), T("每行一个，例如：\nhttp://127.0.0.1:7890\nsocks5://127.0.0.1:1080", "one per line, e.g.:\nhttp://127.0.0.1:7890\nsocks5://127.0.0.1:1080"), 5)
 		if it != nil {
 			category.setText(cat)
 			name.setText(it.Name)
@@ -434,15 +434,15 @@ func (m *model) buildForm(it *shellrc.Item) {
 			frm.fields[5].hidden = snippet || path
 			switch {
 			case snippet:
-				frm.fields[2].label = "标签"
+				frm.fields[2].label = T("标签", "Tag")
 				frm.fields[2].input.Placeholder = "nvm"
 			case path:
-				frm.fields[3].label = "路径"
+				frm.fields[3].label = T("路径", "Path")
 				frm.fields[3].input.Placeholder = "$HOME/go/bin"
 			default:
-				frm.fields[2].label = "名称"
+				frm.fields[2].label = T("名称", "Name")
 				frm.fields[2].input.Placeholder = "GOPATH"
-				frm.fields[3].label = "值"
+				frm.fields[3].label = T("值", "Value")
 				frm.fields[3].input.Placeholder = "$HOME/bin:$PATH"
 			}
 		}
@@ -451,13 +451,13 @@ func (m *model) buildForm(it *shellrc.Item) {
 		f.add(category, style, name, value, body, alts)
 		applyEnvVisibility(&f)
 	case shellrc.KindFunctions:
-		title := "新增函数"
+		title := T("新增函数", "Add function")
 		if it != nil {
-			title = "编辑函数: " + it.Name
+			title = T("编辑函数: ", "Edit function: ") + it.Name
 		}
-		category := newText("分类", "工具")
-		name := newText("名称", "ip")
-		body := newArea("函数体", "echo hi", 10)
+		category := newText(T("分类", "Category"), T("工具", "Tools"))
+		name := newText(T("名称", "Name"), "ip")
+		body := newArea(T("函数体", "Body"), "echo hi", 10)
 		if it != nil {
 			category.setText(cat)
 			name.setText(it.Name)
@@ -499,7 +499,7 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.mode = modeList
-		m.setOK("已更新，按 s 保存到文件")
+		m.setOK(T("已更新，按 s 保存到文件", "Updated, press 's' to save to file"))
 		return m, nil
 	}
 	return m, m.form.updateFocused(msg)
@@ -531,11 +531,11 @@ func (m *model) itemFromForm() (*shellrc.Item, error) {
 	case shellrc.KindAlias:
 		name := m.form.fields[1].text()
 		if name == "" {
-			return nil, fmt.Errorf("名称不能为空")
+			return nil, fmt.Errorf("%s", T("名称不能为空", "name is required"))
 		}
 		cmd := m.form.fields[2].text()
 		if cmd == "" {
-			return nil, fmt.Errorf("命令不能为空")
+			return nil, fmt.Errorf("%s", T("命令不能为空", "command is required"))
 		}
 		return &shellrc.Item{
 			Category: m.form.fields[0].text(),
@@ -551,7 +551,7 @@ func (m *model) itemFromForm() (*shellrc.Item, error) {
 		case "snippet":
 			body := m.form.fields[4].areaText()
 			if strings.TrimSpace(body) == "" {
-				return nil, fmt.Errorf("snippet 内容不能为空")
+				return nil, fmt.Errorf("%s", T("snippet 内容不能为空", "snippet content is required"))
 			}
 			return &shellrc.Item{
 				Category: cat,
@@ -564,7 +564,7 @@ func (m *model) itemFromForm() (*shellrc.Item, error) {
 		case "assign":
 			name := m.form.fields[2].text()
 			if name == "" {
-				return nil, fmt.Errorf("名称不能为空")
+				return nil, fmt.Errorf("%s", T("名称不能为空", "name is required"))
 			}
 			val := m.form.fields[3].input.Value()
 			if name == shellrc.PathVarName {
@@ -581,7 +581,7 @@ func (m *model) itemFromForm() (*shellrc.Item, error) {
 		default:
 			name := m.form.fields[2].text()
 			if name == "" {
-				return nil, fmt.Errorf("名称不能为空")
+				return nil, fmt.Errorf("%s", T("名称不能为空", "name is required"))
 			}
 			val := m.form.fields[3].input.Value()
 			if name == shellrc.PathVarName {
@@ -599,7 +599,7 @@ func (m *model) itemFromForm() (*shellrc.Item, error) {
 	default:
 		name := m.form.fields[1].text()
 		if name == "" {
-			return nil, fmt.Errorf("名称不能为空")
+			return nil, fmt.Errorf("%s", T("名称不能为空", "name is required"))
 		}
 		body := m.form.fields[2].areaText()
 		return &shellrc.Item{
@@ -614,7 +614,7 @@ func (m *model) itemFromForm() (*shellrc.Item, error) {
 func pathItemFromValue(cat, val string) (*shellrc.Item, error) {
 	parts := shellrc.SplitPATH(val)
 	if len(parts) == 0 {
-		return nil, fmt.Errorf("路径不能为空")
+		return nil, fmt.Errorf("%s", T("路径不能为空", "path is required"))
 	}
 	return &shellrc.Item{
 		Category: cat,
@@ -654,15 +654,15 @@ func (m model) confirmText() string {
 	switch m.pending {
 	case pendingDelete:
 		if it := m.currentItem(); it != nil {
-			return fmt.Sprintf("确定删除 %q ?", it.DisplayName())
+			return fmt.Sprintf(T("确定删除 %q ?", `Delete %q?`), it.DisplayName())
 		}
-		return "确定删除该项 ?"
+		return T("确定删除该项 ?", "Delete this item?")
 	case pendingQuit:
-		return "有未保存的修改，确定退出 ?"
+		return T("有未保存的修改，确定退出 ?", "Unsaved changes, quit anyway?")
 	case pendingSwitchShell:
-		return fmt.Sprintf("有未保存的修改，确定切换到 %s ?", m.pendingShell)
+		return fmt.Sprintf(T("有未保存的修改，确定切换到 %s ?", "Unsaved changes, switch to %s anyway?"), m.pendingShell)
 	}
-	return "确定 ?"
+	return T("确定 ?", "Confirm?")
 }
 
 func (m model) listView() string {
@@ -708,10 +708,17 @@ func (m model) headerView() string {
 	return titleStyle.Render("shellman  "+m.store.Shell) + "  " + strings.Join(parts, "") + dimStyle.Render("  "+path+mark)
 }
 
+func catDisplay(cat string) string {
+	if cat == shellrc.Uncategorized {
+		return T("未分类", "Uncategorized")
+	}
+	return cat
+}
+
 func (m model) bodyView() string {
 	rows := m.rows()
 	if len(rows) == 0 {
-		return dimStyle.Render("暂无条目，按 'a' 新增。") + "\n"
+		return dimStyle.Render(T("暂无条目，按 'a' 新增。", "No entries yet, press 'a' to add.")) + "\n"
 	}
 	visible := m.listRows()
 	start, end := windowRows(rows, m.cursor, visible)
@@ -720,7 +727,7 @@ func (m model) bodyView() string {
 	for i := start; i < end; i++ {
 		row := rows[i]
 		if row.header {
-			b.WriteString(catStyle.Render("── " + row.cat + " ──"))
+			b.WriteString(catStyle.Render("── " + catDisplay(row.cat) + " ──"))
 			b.WriteString("\n")
 			continue
 		}
@@ -772,22 +779,33 @@ func (m model) listRows() int {
 
 func (m model) helpLine() string {
 	if m.tab == shellrc.KindEnv {
-		return "1/2/3 切换 · tab/空格 切值 · a 新增 · enter/e 编辑 · d 删除 · s 保存 · r 重载 · o 切换 shell · ? 帮助 · q 退出"
+		return T("1/2/3 切换 · tab/空格 切值 · a 新增 · enter/e 编辑 · d 删除 · s 保存 · r 重载 · o 切换 shell · ? 帮助 · q 退出",
+			"1/2/3 switch · tab/space cycle value · a add · enter/e edit · d delete · s save · r reload · o switch shell · ? help · q quit")
 	}
-	return "1/2/3 切换 · a 新增 · enter/e 编辑 · d 删除 · s 保存 · r 重载 · o 切换 shell · ? 帮助 · q 退出"
+	return T("1/2/3 切换 · a 新增 · enter/e 编辑 · d 删除 · s 保存 · r 重载 · o 切换 shell · ? 帮助 · q 退出",
+		"1/2/3 switch · a add · enter/e edit · d delete · s save · r reload · o switch shell · ? help · q quit")
 }
 
 func (m model) helpView() string {
-	return dimStyle.Render(
-		"提示：\n" +
-			"  · 文件：~/.{zsh,bash}_{alias,env,functions}，按分类注释分组写出。\n" +
-			"  · 修改先留在内存，按 s 只写回当前标签对应文件，并生成 .bak。\n" +
-			"  · Env 类型：export / assign / snippet / path（按分类追加到 PATH）。\n" +
-			"  · PATH 按分类写成 # path:，保存时在文件末尾统一 export PATH=\"...:$PATH\"。\n" +
-			"  · export/assign 可写多个备选值，列表中 tab / shift+tab / 空格循环切换。\n" +
-			"  · 无备选值时 tab 仍切换标签页。备选值以 # alt: 写在变量下一行。\n" +
-			"  · 函数体和 snippet 在表单 textarea 中编辑，ctrl+s 应用。\n" +
-			"  · 本工具不修改 ~/.zshrc / ~/.bashrc，请自行 source 这些文件。")
+	return dimStyle.Render(T(
+		"提示：\n"+
+			"  · 文件：~/.{zsh,bash}_{alias,env,functions}，按分类注释分组写出。\n"+
+			"  · 修改先留在内存，按 s 只写回当前标签对应文件，并生成 .bak。\n"+
+			"  · Env 类型：export / assign / snippet / path（按分类追加到 PATH）。\n"+
+			"  · PATH 按分类写成 # path:，保存时在文件末尾统一 export PATH=\"...:$PATH\"。\n"+
+			"  · export/assign 可写多个备选值，列表中 tab / shift+tab / 空格循环切换。\n"+
+			"  · 无备选值时 tab 仍切换标签页。备选值以 # alt: 写在变量下一行。\n"+
+			"  · 函数体和 snippet 在表单 textarea 中编辑，ctrl+s 应用。\n"+
+			"  · 本工具不修改 ~/.zshrc / ~/.bashrc，请自行 source 这些文件。",
+		"Tips:\n"+
+			"  · Files: ~/.{zsh,bash}_{alias,env,functions}, grouped by category comments.\n"+
+			"  · Edits stay in memory; 's' writes only the current tab's file and creates a .bak.\n"+
+			"  · Env styles: export / assign / snippet / path (appends per category to PATH).\n"+
+			"  · PATH is written per category as # path:; on save one export PATH=\"...:$PATH\" is added at the end.\n"+
+			"  · export/assign can hold multiple values; tab / shift+tab / space cycles them in the list.\n"+
+			"  · With no alternatives tab still switches tabs. Alternatives go on the next line as # alt:.\n"+
+			"  · Function bodies and snippets are edited in the form textarea, ctrl+s to apply.\n"+
+			"  · This tool never edits ~/.zshrc / ~/.bashrc; source them yourself."))
 }
 
 func windowRows(rows []listRow, cursor, visible int) (int, int) {

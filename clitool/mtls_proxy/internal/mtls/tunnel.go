@@ -22,7 +22,7 @@ func ServeTCP(ctx context.Context, addr string, cfg Config) error {
 	}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
-		return fmt.Errorf("监听失败: %w", err)
+		return fmt.Errorf(T("监听失败: %w", "listen failed: %w"), err)
 	}
 	return ServeTCPListener(ctx, ln, cfg)
 }
@@ -49,7 +49,7 @@ func ServeTCPListener(ctx context.Context, ln net.Listener, cfg Config) error {
 		<-ctx.Done()
 		ln.Close()
 	}()
-	log.Printf("TCP 隧道 %s -> %s（明文接入，工具代持客户端证书）", ln.Addr().String(), hostport)
+	log.Printf(T("TCP 隧道 %s -> %s（明文接入，工具代持客户端证书）", "TCP tunnel %s -> %s (plain-text access, client certificate held by the tool)"), ln.Addr().String(), hostport)
 
 	for {
 		c, err := ln.Accept()
@@ -70,11 +70,11 @@ func handleTCP(local net.Conn, hostport string, tlsCfg *tls.Config, timeout time
 	d := &tls.Dialer{NetDialer: &net.Dialer{}, Config: tlsCfg}
 	remote, err := d.DialContext(dialCtx, "tcp", hostport)
 	if err != nil {
-		log.Printf("%s 隧道握手失败: %v", local.RemoteAddr(), err)
+		log.Printf(T("%s 隧道握手失败: %v", "%s tunnel handshake failed: %v"), local.RemoteAddr(), err)
 		return
 	}
 	defer remote.Close()
-	log.Printf("%s -> %s 已接通", local.RemoteAddr(), hostport)
+	log.Printf(T("%s -> %s 已接通", "%s -> %s connected"), local.RemoteAddr(), hostport)
 	pipe(local, remote)
 }
 

@@ -276,7 +276,7 @@ func TestFormatProbe(t *testing.T) {
 		Target:     "https://x",
 		ClientCert: &CertInfo{Subject: "CN=client", Issuer: "CN=ca"},
 	})
-	if !strings.Contains(out, "失败") || !strings.Contains(out, "boom") {
+	if !strings.Contains(out, T("失败", "fail")) || !strings.Contains(out, "boom") {
 		t.Fatalf("%s", out)
 	}
 }

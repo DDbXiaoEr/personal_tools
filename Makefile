@@ -1,4 +1,4 @@
-.PHONY: all build clean linux build-clitool build-mcptool linux-clitool linux-mcptool
+.PHONY: all build clean linux build-clitool build-mcptool linux-clitool linux-mcptool build-zhcn build-en
 
 BIN_DIR := bin
 STRIP := -ldflags "-s -w"
@@ -32,6 +32,26 @@ $(eval $(call cli,mtlsproxy,clitool/mtls_proxy,mtlsproxy,mtlsproxy,$(STRIP)))
 
 .PHONY: linux-ansiman
 linux-ansiman: linux-ansibleman
+
+# $(call i18n,tool_target,dir,bin,en_ldflags)
+define i18n
+.PHONY: build-$(1)-en
+build-$(1)-en:
+	@echo "Building $(3)-en..."
+	@mkdir -p $(BIN_DIR)/clitool
+	go -C $(2) build $(4) -o $$$$(pwd)/$(BIN_DIR)/clitool/$(3)-en .
+endef
+
+$(eval $(call i18n,sshman,clitool/ssh_config_manage,sshman,-ldflags "-s -w -X main.lang=en -X sshconfig-manage/internal/sshconfig.lang=en"))
+$(eval $(call i18n,viewcsv_xlsx,clitool/viewcsv_xlsx,viewcsv_xlsx,-ldflags "-s -w -X main.lang=en -X viewcsv_xlsx/internal/tableview.lang=en"))
+$(eval $(call i18n,occonfig,clitool/opencode_config,occonfig,-ldflags "-s -w -X main.lang=en -X occonfig/internal/opencode.lang=en -X occonfig/internal/skill.lang=en"))
+$(eval $(call i18n,shellman,clitool/shell_rc_manage,shellman,-ldflags "-s -w -X main.lang=en"))
+$(eval $(call i18n,ansibleman,clitool/ansible_inventory,ansibleman,-ldflags "-s -w -X main.lang=en -X ansiman/internal/inventory.lang=en"))
+$(eval $(call i18n,mtlsproxy,clitool/mtls_proxy,mtlsproxy,-ldflags "-s -w -X main.lang=en -X mtlsproxy/internal/mtls.lang=en"))
+
+build-zhcn: build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-mtlsproxy
+
+build-en: build-sshman-en build-viewcsv_xlsx-en build-occonfig-en build-shellman-en build-ansibleman-en build-mtlsproxy-en
 
 build-clitool: build-markdown2pdf build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-mtlsproxy
 

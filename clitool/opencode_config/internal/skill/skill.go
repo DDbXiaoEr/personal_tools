@@ -69,14 +69,14 @@ func Parse(dirName, path, raw string) Skill {
 	if !ok {
 		s.Name = dirName
 		s.Body = raw
-		s.Warnings = append(s.Warnings, "缺少 YAML frontmatter")
+		s.Warnings = append(s.Warnings, T("缺少 YAML frontmatter", "missing YAML frontmatter"))
 		return s
 	}
 	s.Body = body
 
 	var f frontmatter
 	if err := yaml.Unmarshal([]byte(fm), &f); err != nil {
-		s.Warnings = append(s.Warnings, "frontmatter 解析失败: "+err.Error())
+		s.Warnings = append(s.Warnings, T("frontmatter 解析失败: ", "failed to parse frontmatter: ")+err.Error())
 	}
 	s.Description = f.Description
 	s.License = f.License
@@ -86,18 +86,18 @@ func Parse(dirName, path, raw string) Skill {
 	}
 	if f.Name == "" {
 		s.Name = dirName
-		s.Warnings = append(s.Warnings, "缺少 name")
+		s.Warnings = append(s.Warnings, T("缺少 name", "missing name"))
 	} else {
 		s.Name = f.Name
 		if f.Name != dirName {
-			s.Warnings = append(s.Warnings, "name 与目录名不一致")
+			s.Warnings = append(s.Warnings, T("name 与目录名不一致", "name does not match directory name"))
 		}
 		if !nameRe.MatchString(f.Name) {
-			s.Warnings = append(s.Warnings, "name 不符合命名规范")
+			s.Warnings = append(s.Warnings, T("name 不符合命名规范", "name violates naming rules"))
 		}
 	}
 	if strings.TrimSpace(f.Description) == "" {
-		s.Warnings = append(s.Warnings, "缺少 description")
+		s.Warnings = append(s.Warnings, T("缺少 description", "missing description"))
 	}
 	return s
 }

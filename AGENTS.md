@@ -13,7 +13,7 @@
 - 文件拆分：`main.go` / `app.go` / `form.go` / `styles.go` / `internal/<pkg>/`
 - 颜色、快捷键、列表/表单/确认布局以 `TUI.md` 为准
 - 编辑留内存，`s` 才写盘并打 `.bak`；删除和脏退出要 `y/n` 确认
-- 文案中文；`Makefile` 增加 `build-*` / `linux-*`；更新 `README.md` 与 `README_EN.md`
+- 文案走 `i18n.go` 的 `T()` 双语（默认中文，`make build-en` 出英文版）；`Makefile` 增加 `build-*` / `linux-*`；更新 `README.md` 与 `README_EN.md`
 
 ## 仓库结构
 

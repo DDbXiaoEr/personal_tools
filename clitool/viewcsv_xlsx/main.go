@@ -12,10 +12,10 @@ import (
 )
 
 func main() {
-	delimiter := flag.String("d", ",", "分隔符（仅 CSV）")
-	noHeader := flag.Bool("no-header", false, "第一行当数据，不当表头")
-	sheet := flag.String("sheet", "", "工作表名称或从 1 开始的序号（仅 XLSX，默认全部）")
-	tui := flag.Bool("tui", false, "单文件也进入全屏交互模式（支持搜索）")
+	delimiter := flag.String("d", ",", T("分隔符（仅 CSV）", "delimiter (CSV only)"))
+	noHeader := flag.Bool("no-header", false, T("第一行当数据，不当表头", "treat first row as data, not header"))
+	sheet := flag.String("sheet", "", T("工作表名称或从 1 开始的序号（仅 XLSX，默认全部）", "sheet name or 1-based index (XLSX only, default all)"))
+	tui := flag.Bool("tui", false, T("单文件也进入全屏交互模式（支持搜索）", "open fullscreen TUI even for a single file (with search)"))
 	flag.Parse()
 
 	patterns := flag.Args()
@@ -48,7 +48,7 @@ func main() {
 
 	p := tea.NewProgram(newModel(files, *noHeader), tea.WithAltScreen())
 	if _, err := p.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "运行失败:", err)
+		fmt.Fprintln(os.Stderr, T("运行失败:", "run failed:"), err)
 		os.Exit(1)
 	}
 }

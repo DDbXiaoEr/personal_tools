@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -94,7 +95,7 @@ func (p *Prefs) ProjectByPath(path string) *Project {
 func (p *Prefs) SetDefaultInventory(path string) error {
 	path = strings.TrimSpace(path)
 	if path == "" {
-		return errf("默认清单路径不能为空")
+		return errors.New(T("默认清单路径不能为空", "default inventory path is required"))
 	}
 	p.DefaultInventory = resolveInventoryPath(expandPath(path))
 	return p.SaveConfig()
@@ -106,10 +107,10 @@ func (p *Prefs) AddProject(name, path string) error {
 		return err
 	}
 	if p.Project(name) != nil {
-		return errf("项目 %s 已存在", name)
+		return errf(T("项目 %s 已存在", "project %s already exists"), name)
 	}
 	if p.ProjectByPath(path) != nil {
-		return errf("路径已在项目列表中")
+		return errors.New(T("路径已在项目列表中", "path already in project list"))
 	}
 	p.Projects = append(p.Projects, Project{Name: name, Path: path})
 	return p.SaveProjects()
@@ -128,13 +129,13 @@ func (p *Prefs) UpdateProject(oldName, name, path string) error {
 		}
 	}
 	if idx < 0 {
-		return errf("项目不存在")
+		return errors.New(T("项目不存在", "project not found"))
 	}
 	if other := p.Project(name); other != nil && other.Name != oldName {
-		return errf("项目 %s 已存在", name)
+		return errf(T("项目 %s 已存在", "project %s already exists"), name)
 	}
 	if other := p.ProjectByPath(path); other != nil && other.Name != oldName {
-		return errf("路径已在项目列表中")
+		return errors.New(T("路径已在项目列表中", "path already in project list"))
 	}
 	p.Projects[idx] = Project{Name: name, Path: path}
 	return p.SaveProjects()
@@ -149,7 +150,7 @@ func (p *Prefs) DeleteProject(name string) error {
 		}
 	}
 	if idx < 0 {
-		return errf("项目不存在")
+		return errors.New(T("项目不存在", "project not found"))
 	}
 	p.Projects = append(p.Projects[:idx], p.Projects[idx+1:]...)
 	return p.SaveProjects()
@@ -186,17 +187,17 @@ func (p *Prefs) SaveProjects() error {
 func normalizeProject(name, path string) (string, string, error) {
 	path = resolveInventoryPath(expandPath(strings.TrimSpace(path)))
 	if path == "" {
-		return "", "", errf("路径不能为空")
+		return "", "", errors.New(T("路径不能为空", "path is required"))
 	}
 	name = strings.TrimSpace(name)
 	if name == "" {
 		name = projectNameFromPath(path)
 	}
 	if name == "" {
-		return "", "", errf("项目名不能为空")
+		return "", "", errors.New(T("项目名不能为空", "project name is required"))
 	}
 	if strings.Contains(name, "=") {
-		return "", "", errf("项目名不能包含 '='")
+		return "", "", errors.New(T("项目名不能包含 '='", "project name must not contain '='"))
 	}
 	return name, path, nil
 }

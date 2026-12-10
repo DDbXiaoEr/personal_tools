@@ -153,7 +153,7 @@ func (m model) updateList(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.showHelp = !m.showHelp
 	case "r":
 		m.refresh()
-		m.setOK("已刷新")
+		m.setOK(T("已刷新", "refreshed"))
 	case "up", "k":
 		m.moveCursor(-1)
 	case "down", "j":
@@ -200,7 +200,7 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if target, ok := pathFieldForPick(m.form.focusedIndex()); ok {
 			return m.openFilePick(target)
 		}
-		m.setErr("请先把光标移到证书/私钥/CA 路径字段")
+		m.setErr(T("请先把光标移到证书/私钥/CA 路径字段", "focus a cert/key/CA path field first"))
 		return m, nil
 	case "tab":
 		cmd := m.form.next()
@@ -231,11 +231,11 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.editID = ""
 		m.mode = modeList
 		if !editing {
-			m.setOK("已添加配置，按空格启动")
+			m.setOK(T("已添加配置，按空格启动", "added, press space to start"))
 		} else if wasRunning {
-			m.setOK("已更新配置并停止，按空格重新启动")
+			m.setOK(T("已更新配置并停止，按空格重新启动", "updated and stopped, press space to restart"))
 		} else {
-			m.setOK("已更新配置，按空格启动")
+			m.setOK(T("已更新配置，按空格启动", "updated, press space to start"))
 		}
 		return m, nil
 	}
@@ -342,19 +342,19 @@ func (m model) filePickView() string {
 	header := titleStyle.Render(pickTitle(m.pickTarget))
 	dir := dimStyle.Render(m.filePicker.CurrentDirectory)
 	return header + "\n" + dir + "\n\n" + m.filePicker.View() + "\n" +
-		helpStyle.Render("↑↓ 移动 · enter 进入目录/选择文件 · ←/backspace 上级目录 · esc 取消")
+		helpStyle.Render(T("↑↓ 移动 · enter 进入目录/选择文件 · ←/backspace 上级目录 · esc 取消", "↑↓ move · enter open dir/select file · ←/backspace up · esc cancel"))
 }
 
 func pickTitle(target int) string {
 	switch target {
 	case fwCert:
-		return "选择客户端证书"
+		return T("选择客户端证书", "Select client cert")
 	case fwKey:
-		return "选择客户端私钥"
+		return T("选择客户端私钥", "Select client key")
 	case fwCA:
-		return "选择 CA 证书"
+		return T("选择 CA 证书", "Select CA cert")
 	}
-	return "选择证书文件"
+	return T("选择证书文件", "Select certificate file")
 }
 
 func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -407,7 +407,7 @@ func (m *model) startEdit() tea.Cmd {
 
 func forwardFormFromStatus(fw mtls.ForwardStatus) form {
 	f := forwardForm()
-	f.title = "编辑转发配置: " + forwardName(fw)
+	f.title = T("编辑转发配置: ", "Edit forward: ") + forwardName(fw)
 	f.fields[fwName].setText(fw.Name)
 	if fw.Mode == "tcp" {
 		f.fields[fwMode].choice = 1
@@ -429,24 +429,24 @@ func forwardFormFromStatus(fw mtls.ForwardStatus) form {
 }
 
 func forwardForm() form {
-	name := newText("名称", "测试环境 API")
-	mode := newChoice("模式", []string{"HTTP 反向代理", "TCP 隧道"}, 0)
-	listen := newText("监听地址", "127.0.0.1:8000")
-	target := newText("目标地址", "https://api.example.com:8443")
-	cert := newText("证书路径", "/path/client.crt")
-	key := newText("私钥路径", "留空则与证书相同")
-	ca := newText("CA 路径", "/path/ca.crt")
-	sni := newText("SNI 覆盖", "默认取目标主机名")
-	alpn := newText("ALPN", "gRPC 用 h2")
-	timeout := newText("超时（秒）", "10")
+	name := newText(T("名称", "Name"), T("测试环境 API", "e.g. staging API"))
+	mode := newChoice(T("模式", "Mode"), []string{T("HTTP 反向代理", "HTTP reverse proxy"), T("TCP 隧道", "TCP tunnel")}, 0)
+	listen := newText(T("监听地址", "Listen"), "127.0.0.1:8000")
+	target := newText(T("目标地址", "Target"), "https://api.example.com:8443")
+	cert := newText(T("证书路径", "Cert path"), "/path/client.crt")
+	key := newText(T("私钥路径", "Key path"), T("留空则与证书相同", "empty = same as cert"))
+	ca := newText(T("CA 路径", "CA path"), "/path/ca.crt")
+	sni := newText(T("SNI 覆盖", "SNI override"), T("默认取目标主机名", "defaults to target host"))
+	alpn := newText("ALPN", T("gRPC 用 h2", "h2 for gRPC"))
+	timeout := newText(T("超时（秒）", "Timeout (s)"), "10")
 	timeout.setText("10")
-	insecure := newBool("跳过校验", false)
+	insecure := newBool(T("跳过校验", "Skip verify"), false)
 
-	f := form{title: "新增转发配置"}
+	f := form{title: T("新增转发配置", "Add forward")}
 	f.add(name, mode, listen, target, cert, key, ca, sni, alpn, timeout, insecure,
-		newButton("选择证书文件…", actionPickCert),
-		newButton("选择私钥文件…", actionPickKey),
-		newButton("选择 CA 文件…", actionPickCA),
+		newButton(T("选择证书文件…", "Pick cert file…"), actionPickCert),
+		newButton(T("选择私钥文件…", "Pick key file…"), actionPickKey),
+		newButton(T("选择 CA 文件…", "Pick CA file…"), actionPickCA),
 	)
 	return f
 }
@@ -478,21 +478,21 @@ func (m *model) submitForward() error {
 func (m model) formRequest() (mtls.ForwardRequest, error) {
 	fields := m.form.fields
 	if len(fields) <= fwInsecure {
-		return mtls.ForwardRequest{}, fmt.Errorf("表单字段不完整")
+		return mtls.ForwardRequest{}, fmt.Errorf("%s", T("表单字段不完整", "form fields incomplete"))
 	}
 	listen := fields[fwListen].text()
 	if listen == "" {
-		return mtls.ForwardRequest{}, fmt.Errorf("请填写监听地址")
+		return mtls.ForwardRequest{}, fmt.Errorf("%s", T("请填写监听地址", "listen address is required"))
 	}
 	target := fields[fwTarget].text()
 	if target == "" {
-		return mtls.ForwardRequest{}, fmt.Errorf("请填写目标地址")
+		return mtls.ForwardRequest{}, fmt.Errorf("%s", T("请填写目标地址", "target address is required"))
 	}
 	timeout := 10
 	if v := fields[fwTimeout].text(); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n <= 0 {
-			return mtls.ForwardRequest{}, fmt.Errorf("超时必须是正整数秒")
+			return mtls.ForwardRequest{}, fmt.Errorf("%s", T("超时必须是正整数秒", "timeout must be a positive integer of seconds"))
 		}
 		timeout = n
 	}
@@ -523,21 +523,21 @@ func (m *model) toggleCurrent() {
 	name := forwardName(*fw)
 	if fw.Running {
 		if _, err := m.ctl.StopForward(fw.ID); err != nil {
-			m.setErr("停止失败: " + err.Error())
+			m.setErr(T("停止失败: ", "stop failed: ") + err.Error())
 			return
 		}
-		m.setOK("已停止 " + name)
+		m.setOK(T("已停止 ", "stopped ") + name)
 	} else {
 		st, err := m.ctl.StartForward(fw.ID)
 		if err != nil {
-			m.setErr("启动失败: " + err.Error())
+			m.setErr(T("启动失败: ", "start failed: ") + err.Error())
 			return
 		}
 		listen := st.ActualListen
 		if listen == "" {
 			listen = st.Listen
 		}
-		m.setOK("已启动 " + name + "，监听 " + listen)
+		m.setOK(T("已启动 ", "started ") + name + T("，监听 ", ", listen ") + listen)
 	}
 	m.refresh()
 }
@@ -549,11 +549,11 @@ func (m *model) deleteCurrent() {
 	}
 	name := forwardName(*fw)
 	if err := m.ctl.DeleteForward(fw.ID); err != nil {
-		m.setErr("删除失败: " + err.Error())
+		m.setErr(T("删除失败: ", "delete failed: ") + err.Error())
 		return
 	}
 	m.refresh()
-	m.setOK("已删除 " + name)
+	m.setOK(T("已删除 ", "deleted ") + name)
 }
 
 func (m *model) refresh() {
@@ -640,13 +640,13 @@ func (m model) confirmText() string {
 	switch m.pending {
 	case pendingDelete:
 		if fw := m.currentForward(); fw != nil {
-			return fmt.Sprintf("确定删除 %q ?", forwardName(*fw))
+			return fmt.Sprintf(T("确定删除 %q ?", `Delete %q?`), forwardName(*fw))
 		}
-		return "确定删除该项 ?"
+		return T("确定删除该项 ?", "Delete this item?")
 	case pendingQuit:
-		return "有正在运行的转发，确定退出并停止 ?"
+		return T("有正在运行的转发，确定退出并停止 ?", "Forwards are running, quit and stop them?")
 	}
-	return "确定 ?"
+	return T("确定 ?", "Confirm?")
 }
 
 func (m model) listView() string {
@@ -657,7 +657,7 @@ func (m model) listViewWith(extra string) string {
 	var b strings.Builder
 	b.WriteString(titleStyle.Render("mtlsproxy"))
 	b.WriteString("  ")
-	b.WriteString(dimStyle.Render("TUI 控制台 · 多路转发 · 客户端证书代持"))
+	b.WriteString(dimStyle.Render(T("TUI 控制台 · 多路转发 · 客户端证书代持", "TUI console · multi-forward · client cert proxy")))
 	b.WriteString("\n\n")
 	b.WriteString(m.bodyView())
 	b.WriteString("\n")
@@ -694,7 +694,7 @@ func pinBottom(content, footer string, height int) string {
 
 func (m model) bodyView() string {
 	if len(m.forwards) == 0 {
-		return dimStyle.Render("暂无转发配置，按 'a' 新增。") + "\n"
+		return dimStyle.Render(T("暂无转发配置，按 'a' 新增。", "No forwards yet, press 'a' to add.")) + "\n"
 	}
 	names := make([]string, 0, len(m.forwards))
 	for _, fw := range m.forwards {
@@ -762,20 +762,20 @@ func (m model) detailView() string {
 	}
 	var lines []string
 	if fw.Cert != nil {
-		s := "证书：" + fw.Cert.Subject
+		s := T("证书：", "cert: ") + fw.Cert.Subject
 		if !fw.Cert.NotAfter.IsZero() {
-			s += "（有效期至 " + fw.Cert.NotAfter.Format("2006-01-02") + "）"
+			s += T("（有效期至 ", " (valid until ") + fw.Cert.NotAfter.Format("2006-01-02") + T("）", ")")
 		}
 		if fw.Cert.Expired {
-			s += " 已过期"
+			s += T(" 已过期", " expired")
 		}
 		if fw.Cert.NotYetValid {
-			s += " 尚未生效"
+			s += T(" 尚未生效", " not yet valid")
 		}
 		lines = append(lines, dimStyle.Render(truncate(s, m.width)))
 	}
 	if fw.Error != "" {
-		lines = append(lines, errStyle.Render(truncate("错误："+fw.Error, m.width)))
+		lines = append(lines, errStyle.Render(truncate(T("错误：", "error: ")+fw.Error, m.width)))
 	}
 	return strings.Join(lines, "\n")
 }
@@ -792,21 +792,21 @@ func (m model) listRows() int {
 }
 
 func (m model) helpLine() string {
-	return "a 新增 · enter/e 编辑 · space 启停 · d 删除 · r 刷新 · ? 帮助 · q 退出"
+	return T("a 新增 · enter/e 编辑 · space 启停 · d 删除 · r 刷新 · ? 帮助 · q 退出", "a add · enter/e edit · space on/off · d delete · r refresh · ? help · q quit")
 }
 
 func (m model) helpView() string {
 	lines := []string{
-		"提示：",
-		"  · 控制台在内存中维护多条转发，退出后配置清空。",
-		"  · 新增后按空格启动；运行中编辑会先停止，保存后需再次按空格启动。",
-		"  · 删除运行中的转发会先停止它。",
-		"  · 证书/私钥/CA 可聚焦字段按 ctrl+o 或用表单底部按钮选择文件。",
-		"  · HTTP 模式浏览器访问监听地址；TCP 模式客户端连明文端口，gRPC 加 ALPN=h2。",
-		"  · 监听地址冲突会在启动时报错；端口 0 表示随机端口。",
+		T("提示：", "Tips:"),
+		T("  · 控制台在内存中维护多条转发，退出后配置清空。", "  · Forwards live in memory and are cleared on quit."),
+		T("  · 新增后按空格启动；运行中编辑会先停止，保存后需再次按空格启动。", "  · Press space to start; editing a running forward stops it, press space again after saving."),
+		T("  · 删除运行中的转发会先停止它。", "  · Deleting a running forward stops it first."),
+		T("  · 证书/私钥/CA 可聚焦字段按 ctrl+o 或用表单底部按钮选择文件。", "  · Focus a cert/key/CA field and press ctrl+o, or use the buttons at the form bottom."),
+		T("  · HTTP 模式浏览器访问监听地址；TCP 模式客户端连明文端口，gRPC 加 ALPN=h2。", "  · HTTP: open the listen address in a browser; TCP: clients connect in plaintext, gRPC needs ALPN=h2."),
+		T("  · 监听地址冲突会在启动时报错；端口 0 表示随机端口。", "  · Listen address conflicts fail at start; port 0 picks a random port."),
 	}
 	if path := mtls.DefaultLogPath(); path != "" {
-		lines = append(lines, "  · 运行日志写入下面的文件，不打印到界面：", "    "+path)
+		lines = append(lines, T("  · 运行日志写入下面的文件，不打印到界面：", "  · Run logs go to this file, not printed on screen:"), "    "+path)
 	}
 	for i, line := range lines {
 		lines[i] = truncate(line, m.width)
@@ -829,12 +829,12 @@ func fmtUptime(sec int64) string {
 	m := (sec % 3600) / 60
 	s := sec % 60
 	if h > 0 {
-		return fmt.Sprintf("%d 小时 %d 分", h, m)
+		return fmt.Sprintf(T("%d 小时 %d 分", "%dh %dm"), h, m)
 	}
 	if m > 0 {
-		return fmt.Sprintf("%d 分 %d 秒", m, s)
+		return fmt.Sprintf(T("%d 分 %d 秒", "%dm %ds"), m, s)
 	}
-	return fmt.Sprintf("%d 秒", s)
+	return fmt.Sprintf(T("%d 秒", "%ds"), s)
 }
 
 func window(n, cursor, rows int) (int, int) {

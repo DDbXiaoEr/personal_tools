@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -16,14 +17,14 @@ func ParseYAML(src string) (*Inventory, error) {
 	}
 	var root yaml.Node
 	if err := yaml.Unmarshal([]byte(src), &root); err != nil {
-		return nil, errf("解析 YAML 失败: %w", err)
+		return nil, errf(T("解析 YAML 失败: %w", "failed to parse YAML: %w"), err)
 	}
 	doc := root
 	if root.Kind == yaml.DocumentNode && len(root.Content) > 0 {
 		doc = *root.Content[0]
 	}
 	if doc.Kind != yaml.MappingNode {
-		return nil, errf("YAML 清单根节点必须是映射")
+		return nil, errors.New(T("YAML 清单根节点必须是映射", "YAML inventory root must be a mapping"))
 	}
 	for i := 0; i+1 < len(doc.Content); i += 2 {
 		name := strings.TrimSpace(doc.Content[i].Value)

@@ -67,7 +67,7 @@ func Load(path string) (*Config, error) {
 	}
 	ast, err := hujson.Parse(data)
 	if err != nil {
-		return nil, fmt.Errorf("解析 %s 失败: %w", path, err)
+		return nil, fmt.Errorf(T("解析 %s 失败: %w", "failed to parse %s: %w"), path, err)
 	}
 	c := &Config{path: path, ast: ast}
 	if err := c.decode(); err != nil {
@@ -81,7 +81,7 @@ func (c *Config) decode() error {
 	std.Standardize()
 	root := map[string]json.RawMessage{}
 	if err := json.Unmarshal(std.Pack(), &root); err != nil {
-		return fmt.Errorf("解析配置内容失败: %w", err)
+		return fmt.Errorf(T("解析配置内容失败: %w", "failed to parse config content: %w"), err)
 	}
 	_, c.hasProvider = root[sectionProvider]
 	_, c.hasMCP = root[sectionMCP]
@@ -121,7 +121,7 @@ func (c *Config) Reload() error {
 	}
 	ast, err := hujson.Parse(data)
 	if err != nil {
-		return fmt.Errorf("解析 %s 失败: %w", c.path, err)
+		return fmt.Errorf(T("解析 %s 失败: %w", "failed to parse %s: %w"), c.path, err)
 	}
 	c.ast = ast
 	return c.decode()
@@ -185,7 +185,7 @@ func (c *Config) Save() error {
 	ast := c.ast.Clone()
 	root, ok := ast.Value.(*hujson.Object)
 	if !ok {
-		return errors.New("配置根节点不是 JSON 对象")
+		return errors.New(T("配置根节点不是 JSON 对象", "config root is not a JSON object"))
 	}
 	if err := applySection(root, sectionProvider, c.origProviders, c.Providers, c.hasProvider); err != nil {
 		return err
@@ -298,7 +298,7 @@ func buildObject(m map[string]json.RawMessage) (*hujson.Object, error) {
 	}
 	obj, ok := v.Value.(*hujson.Object)
 	if !ok {
-		return nil, errors.New("内部错误: 期望 JSON 对象")
+		return nil, errors.New(T("内部错误: 期望 JSON 对象", "internal error: expected JSON object"))
 	}
 	return obj, nil
 }
@@ -310,10 +310,10 @@ func validateJSON(b []byte) error {
 	copy(cp, b)
 	std, err := hujson.Standardize(cp)
 	if err != nil {
-		return fmt.Errorf("生成的配置不是合法 JSON: %w", err)
+		return fmt.Errorf(T("生成的配置不是合法 JSON: %w", "generated config is not valid JSON: %w"), err)
 	}
 	if !json.Valid(std) {
-		return errors.New("生成的配置不是合法 JSON")
+		return errors.New(T("生成的配置不是合法 JSON", "generated config is not valid JSON"))
 	}
 	return nil
 }

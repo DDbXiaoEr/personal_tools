@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -24,11 +25,11 @@ const (
 func (t tabKind) label() string {
 	switch t {
 	case tabHosts:
-		return "主机"
+		return T("主机", "Hosts")
 	case tabGroups:
-		return "组"
+		return T("组", "Groups")
 	default:
-		return "变量"
+		return T("变量", "Vars")
 	}
 }
 
@@ -233,33 +234,33 @@ func (m *model) moveCursor(delta int) {
 
 func (m *model) save() {
 	if !m.inv.Dirty {
-		m.setOK("没有需要保存的修改")
+		m.setOK(T("没有需要保存的修改", "No changes to save"))
 		return
 	}
 	if err := m.inv.Save(); err != nil {
-		m.setErr("保存失败: " + err.Error())
+		m.setErr(T("保存失败: ", "Save failed: ") + err.Error())
 		return
 	}
-	m.setOK("已保存到 " + m.inv.Path)
+	m.setOK(T("已保存到 ", "Saved to ") + m.inv.Path)
 }
 
 func (m *model) reload() {
 	if m.inv.Dirty {
-		m.setErr("有未保存的修改，请先保存或按 o 切换来源")
+		m.setErr(T("有未保存的修改，请先保存或按 o 切换来源", "Unsaved changes, save first or press 'o' to switch source"))
 		return
 	}
 	if err := m.inv.Reload(); err != nil {
-		m.setErr("重载失败: " + err.Error())
+		m.setErr(T("重载失败: ", "Reload failed: ") + err.Error())
 		return
 	}
 	m.clampCursor()
-	m.setOK("已从文件重载")
+	m.setOK(T("已从文件重载", "Reloaded from file"))
 }
 
 func (m *model) openSourcePicker() {
 	prefs, err := inventory.LoadPrefs()
 	if err != nil {
-		m.setErr("读取配置失败: " + err.Error())
+		m.setErr(T("读取配置失败: ", "Failed to load config: ") + err.Error())
 		return
 	}
 	m.prefs = prefs
@@ -413,14 +414,14 @@ func (m model) startEditSource() (tea.Model, tea.Cmd) {
 func (m *model) switchTo(path string) {
 	inv, err := inventory.Load(path)
 	if err != nil {
-		m.setErr("切换失败: " + err.Error())
+		m.setErr(T("切换失败: ", "Switch failed: ") + err.Error())
 		m.mode = modeList
 		return
 	}
 	m.inv = inv
 	m.cursor = 0
 	m.mode = modeList
-	m.setOK("已切换到 " + path)
+	m.setOK(T("已切换到 ", "Switched to ") + path)
 }
 
 func (m model) updateConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
@@ -465,7 +466,7 @@ func (m *model) deleteProject() {
 		return
 	}
 	m.clampSourceCursor()
-	m.setOK("已删除项目 " + name)
+	m.setOK(T("已删除项目 ", "Deleted project ") + name)
 }
 
 func (m *model) deleteCurrent() {
@@ -485,7 +486,7 @@ func (m *model) deleteCurrent() {
 			return
 		}
 		m.clampCursor()
-		m.setOK("已删除 " + name + "，按 s 保存")
+		m.setOK(T("已删除 ", "Deleted ") + name + T("，按 s 保存", ", press 's' to save"))
 	case tabGroups:
 		if m.cursor < 0 || m.cursor >= len(m.inv.Groups) {
 			return
@@ -496,7 +497,7 @@ func (m *model) deleteCurrent() {
 			return
 		}
 		m.clampCursor()
-		m.setOK("已删除组 " + name + "，按 s 保存")
+		m.setOK(T("已删除组 ", "Deleted group ") + name + T("，按 s 保存", ", press 's' to save"))
 	case tabVars:
 		refs := m.inv.VarRefs()
 		if m.cursor < 0 || m.cursor >= len(refs) {
@@ -508,7 +509,7 @@ func (m *model) deleteCurrent() {
 			return
 		}
 		m.clampCursor()
-		m.setOK("已删除变量 " + kv.Key + "，按 s 保存")
+		m.setOK(T("已删除变量 ", "Deleted variable ") + kv.Key + T("，按 s 保存", ", press 's' to save"))
 	}
 }
 
@@ -605,17 +606,17 @@ const (
 )
 
 func (m *model) buildHostForm(h *inventory.Host, group string) {
-	title := "新增主机"
-	name := newText("名称", "web1")
-	grp := newText("组", "web")
+	title := T("新增主机", "Add host")
+	name := newText(T("名称", "Name"), "web1")
+	grp := newText(T("组", "Group"), "web")
 	addr := newText("ansible_host", "10.0.0.1")
 	user := newText("ansible_user", "ubuntu")
 	port := newText("ansible_port", "22")
 	conn := newText("connection", "ssh")
-	extra := newArea("额外变量", "每行 KEY=value", 6)
+	extra := newArea(T("额外变量", "Extra vars"), T("每行 KEY=value", "One KEY=value per line"), 6)
 	grp.setText(group)
 	if h != nil {
-		title = "编辑主机: " + h.Name
+		title = T("编辑主机: ", "Edit host: ") + h.Name
 		name.setText(h.Name)
 		name.readOnly = true
 		grp.readOnly = true
@@ -636,11 +637,11 @@ func (m *model) buildHostForm(h *inventory.Host, group string) {
 }
 
 func (m *model) buildGroupForm(g *inventory.Group) {
-	title := "新增组"
-	name := newText("名称", "web")
-	children := newArea("子组", "每行一个组名", 6)
+	title := T("新增组", "Add group")
+	name := newText(T("名称", "Name"), "web")
+	children := newArea(T("子组", "Children"), T("每行一个组名", "One group per line"), 6)
 	if g != nil {
-		title = "编辑组: " + g.Name
+		title = T("编辑组: ", "Edit group: ") + g.Name
 		name.setText(g.Name)
 		name.readOnly = true
 		children.setArea(strings.Join(g.Children, "\n"))
@@ -652,13 +653,13 @@ func (m *model) buildGroupForm(g *inventory.Group) {
 }
 
 func (m *model) buildVarForm(key, value, group string) {
-	title := "新增变量"
-	grp := newText("组", "web")
-	k := newText("名称", "http_port")
-	v := newText("值", "80")
+	title := T("新增变量", "Add variable")
+	grp := newText(T("组", "Group"), "web")
+	k := newText(T("名称", "Name"), "http_port")
+	v := newText(T("值", "Value"), "80")
 	grp.setText(group)
 	if key != "" {
-		title = "编辑变量: " + key
+		title = T("编辑变量: ", "Edit variable: ") + key
 		k.setText(key)
 		k.readOnly = true
 		grp.readOnly = true
@@ -675,20 +676,20 @@ func (m *model) buildVarForm(key, value, group string) {
 }
 
 func (m *model) buildDefaultForm() {
-	path := newText("路径", "/etc/ansible/hosts")
+	path := newText(T("路径", "Path"), "/etc/ansible/hosts")
 	path.setText(m.defaultPath())
-	f := form{title: "编辑默认清单"}
+	f := form{title: T("编辑默认清单", "Edit default inventory")}
 	f.add(path)
 	f.focusFirst()
 	m.form = f
 }
 
 func (m *model) buildProjectForm(name, path string) {
-	title := "新增项目"
-	nf := newText("名称", "prod")
-	pf := newText("路径", "./inventory.yml")
+	title := T("新增项目", "Add project")
+	nf := newText(T("名称", "Name"), "prod")
+	pf := newText(T("路径", "Path"), "./inventory.yml")
 	if name != "" {
-		title = "编辑项目: " + name
+		title = T("编辑项目: ", "Edit project: ") + name
 		nf.setText(name)
 	}
 	if path != "" {
@@ -705,7 +706,7 @@ func (m *model) submitDefault() error {
 	if err := m.prefs.SetDefaultInventory(path); err != nil {
 		return err
 	}
-	m.setOK("已保存默认清单")
+	m.setOK(T("已保存默认清单", "Saved default inventory"))
 	return nil
 }
 
@@ -722,7 +723,7 @@ func (m *model) submitProject() error {
 				break
 			}
 		}
-		m.setOK("已更新项目 " + name)
+		m.setOK(T("已更新项目 ", "Updated project ") + name)
 		return nil
 	}
 	if err := m.prefs.AddProject(name, path); err != nil {
@@ -730,7 +731,7 @@ func (m *model) submitProject() error {
 	}
 	m.sourceCur = len(m.prefs.Projects) - 1
 	m.sourcePane = paneProjects
-	m.setOK("已添加项目 " + name)
+	m.setOK(T("已添加项目 ", "Added project ") + name)
 	return nil
 }
 
@@ -769,7 +770,7 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.mode = modeList
-		m.setOK("已更新，按 s 保存到文件")
+		m.setOK(T("已更新，按 s 保存到文件", "Updated, press 's' to save to file"))
 		return m, nil
 	}
 	return m, m.form.updateFocused(msg)
@@ -794,7 +795,7 @@ func (m *model) submitHost() error {
 	group := m.form.fields[hostFieldGroup].text()
 	name := m.form.fields[hostFieldName].text()
 	if name == "" {
-		return fmt.Errorf("主机名不能为空")
+		return errors.New(T("主机名不能为空", "host name cannot be empty"))
 	}
 	vars := []inventory.KV{}
 	set := func(k, v string) {
@@ -812,7 +813,7 @@ func (m *model) submitHost() error {
 	if m.edit {
 		refs := m.inv.HostRefs()
 		if m.cursor < 0 || m.cursor >= len(refs) {
-			return fmt.Errorf("主机不存在")
+			return errors.New(T("主机不存在", "host not found"))
 		}
 		return m.inv.UpdateHost(refs[m.cursor], vars)
 	}
@@ -826,7 +827,7 @@ func (m *model) submitHost() error {
 func (m *model) submitGroup() error {
 	name := m.form.fields[0].text()
 	if name == "" {
-		return fmt.Errorf("组名不能为空")
+		return errors.New(T("组名不能为空", "group name cannot be empty"))
 	}
 	children := parseLines(m.form.fields[1].areaText())
 	if m.edit {
@@ -844,12 +845,12 @@ func (m *model) submitVar() error {
 	key := m.form.fields[1].text()
 	value := m.form.fields[2].input.Value()
 	if key == "" {
-		return fmt.Errorf("变量名不能为空")
+		return errors.New(T("变量名不能为空", "variable name cannot be empty"))
 	}
 	if m.edit {
 		refs := m.inv.VarRefs()
 		if m.cursor < 0 || m.cursor >= len(refs) {
-			return fmt.Errorf("变量不存在")
+			return errors.New(T("变量不存在", "variable not found"))
 		}
 		return m.inv.UpdateVar(refs[m.cursor], value)
 	}
@@ -893,35 +894,35 @@ func (m model) confirmText() string {
 			refs := m.inv.HostRefs()
 			if m.cursor >= 0 && m.cursor < len(refs) {
 				if _, h := m.inv.HostAt(refs[m.cursor]); h != nil {
-					return fmt.Sprintf("确定删除 %q ?", h.Name)
+					return fmt.Sprintf(T("确定删除 %q ?", `Delete %q?`), h.Name)
 				}
 			}
-			return "确定删除该项 ?"
+			return T("确定删除该项 ?", "Delete this item?")
 		case tabGroups:
 			if m.cursor >= 0 && m.cursor < len(m.inv.Groups) {
-				return fmt.Sprintf("确定删除 %q ?", m.inv.Groups[m.cursor].Name)
+				return fmt.Sprintf(T("确定删除 %q ?", `Delete %q?`), m.inv.Groups[m.cursor].Name)
 			}
-			return "确定删除该项 ?"
+			return T("确定删除该项 ?", "Delete this item?")
 		default:
 			refs := m.inv.VarRefs()
 			if m.cursor >= 0 && m.cursor < len(refs) {
 				if _, kv := m.inv.VarAt(refs[m.cursor]); kv.Key != "" {
-					return fmt.Sprintf("确定删除 %q ?", kv.Key)
+					return fmt.Sprintf(T("确定删除 %q ?", `Delete %q?`), kv.Key)
 				}
 			}
-			return "确定删除该项 ?"
+			return T("确定删除该项 ?", "Delete this item?")
 		}
 	case pendingDeleteProject:
 		if p := m.currentProject(); p != nil {
-			return fmt.Sprintf("确定删除项目 %q ?", p.Name)
+			return fmt.Sprintf(T("确定删除项目 %q ?", `Delete project %q?`), p.Name)
 		}
-		return "确定删除该项目 ?"
+		return T("确定删除该项目 ?", "Delete this project?")
 	case pendingQuit:
-		return "有未保存的修改，确定退出 ?"
+		return T("有未保存的修改，确定退出 ?", "Unsaved changes, quit anyway?")
 	case pendingSwitch:
-		return "有未保存的修改，确定切换清单 ?"
+		return T("有未保存的修改，确定切换清单 ?", "Unsaved changes, switch inventory anyway?")
 	}
-	return "确定 ?"
+	return T("确定 ?", "Confirm?")
 }
 
 func (m model) listView() string {
@@ -960,11 +961,11 @@ func (m model) headerView() string {
 	if m.inv.Dirty {
 		mark = " *"
 	}
-	scope := "默认"
+	scope := T("默认", "Default")
 	if p := m.prefs.ProjectByPath(m.inv.Path); p != nil {
 		scope = p.Name
 	} else if m.inv.Path != m.defaultPath() {
-		scope = "其他"
+		scope = T("其他", "Other")
 	}
 	return titleStyle.Render("ansiman") + "  " + strings.Join(parts, "") +
 		dimStyle.Render("  "+scope+" · "+m.inv.Format.String()+"  "+m.inv.Path+mark)
@@ -984,7 +985,7 @@ func (m model) bodyView() string {
 func (m model) hostsBody() string {
 	refs := m.inv.HostRefs()
 	if len(refs) == 0 {
-		return dimStyle.Render("暂无条目，按 'a' 新增。") + "\n"
+		return dimStyle.Render(T("暂无条目，按 'a' 新增。", "No entries yet, press 'a' to add.")) + "\n"
 	}
 	var rows []listRow
 	last := ""
@@ -1036,7 +1037,7 @@ func (m model) hostsBody() string {
 
 func (m model) groupsBody() string {
 	if len(m.inv.Groups) == 0 {
-		return dimStyle.Render("暂无条目，按 'a' 新增。") + "\n"
+		return dimStyle.Render(T("暂无条目，按 'a' 新增。", "No entries yet, press 'a' to add.")) + "\n"
 	}
 	start, end := window(len(m.inv.Groups), m.cursor, m.listRows())
 	names := make([]string, 0, len(m.inv.Groups))
@@ -1048,9 +1049,9 @@ func (m model) groupsBody() string {
 	for i := start; i < end; i++ {
 		g := m.inv.Groups[i]
 		name := padName(g.Name, nameWidth)
-		detail := fmt.Sprintf("%d 主机", len(g.Hosts))
+		detail := fmt.Sprintf(T("%d 主机", "%d hosts"), len(g.Hosts))
 		if len(g.Vars) > 0 {
-			detail += fmt.Sprintf(" · %d 变量", len(g.Vars))
+			detail += fmt.Sprintf(T(" · %d 变量", " · %d vars"), len(g.Vars))
 		}
 		if len(g.Children) > 0 {
 			detail += " · children: " + strings.Join(g.Children, ",")
@@ -1069,7 +1070,7 @@ func (m model) groupsBody() string {
 func (m model) varsBody() string {
 	refs := m.inv.VarRefs()
 	if len(refs) == 0 {
-		return dimStyle.Render("暂无条目，按 'a' 新增。") + "\n"
+		return dimStyle.Render(T("暂无条目，按 'a' 新增。", "No entries yet, press 'a' to add.")) + "\n"
 	}
 	var rows []listRow
 	last := ""
@@ -1127,24 +1128,32 @@ func (m model) listRows() int {
 }
 
 func (m model) helpLine() string {
-	return "1/2/3 切换 · a 新增 · enter/e 编辑 · d 删除 · s 保存 · r 重载 · o 切换来源 · ? 帮助 · q 退出"
+	return T("1/2/3 切换 · a 新增 · enter/e 编辑 · d 删除 · s 保存 · r 重载 · o 切换来源 · ? 帮助 · q 退出",
+		"1/2/3 switch · a add · enter/e edit · d delete · s save · r reload · o source · ? help · q quit")
 }
 
 func (m model) helpView() string {
 	return dimStyle.Render(
-		"提示：\n" +
-			"  · 配置目录 ~/.config/ansiman/：config 存默认清单路径，projects 存项目列表。\n" +
-			"  · 首次未配置时，默认路径回退 ANSIBLE_INVENTORY / ansible.cfg / /etc/ansible/hosts。\n" +
-			"  · 按 o 打开来源页：左侧改默认路径，右侧管理项目列表（与配置文件分开）。\n" +
-			"  · 支持 INI 与 YAML；按扩展名或内容判断，写回保持原格式。\n" +
-			"  · 修改先留在内存，按 s 写回清单文件并生成 .bak。\n" +
-			"  · 主机名、组名、变量名编辑时只读（改名请删除后新增）。\n" +
-			"  · 删除组时，组内主机移到 ungrouped。")
+		T("提示：\n", "Tips:\n") +
+			T("  · 配置目录 ~/.config/ansiman/：config 存默认清单路径，projects 存项目列表。\n",
+				"  · Config dir ~/.config/ansiman/: 'config' stores the default inventory path, 'projects' stores the project list.\n") +
+			T("  · 首次未配置时，默认路径回退 ANSIBLE_INVENTORY / ansible.cfg / /etc/ansible/hosts。\n",
+				"  · Without config, the default path falls back to ANSIBLE_INVENTORY / ansible.cfg / /etc/ansible/hosts.\n") +
+			T("  · 按 o 打开来源页：左侧改默认路径，右侧管理项目列表（与配置文件分开）。\n",
+				"  · Press 'o' for the source page: change the default path on the left, manage projects on the right.\n") +
+			T("  · 支持 INI 与 YAML；按扩展名或内容判断，写回保持原格式。\n",
+				"  · Supports INI and YAML; detected by extension or content, written back in the original format.\n") +
+			T("  · 修改先留在内存，按 s 写回清单文件并生成 .bak。\n",
+				"  · Edits stay in memory; press 's' to write back the inventory file and create a .bak.\n") +
+			T("  · 主机名、组名、变量名编辑时只读（改名请删除后新增）。\n",
+				"  · Host, group and variable names are read-only when editing (delete then add to rename).\n") +
+			T("  · 删除组时，组内主机移到 ungrouped。",
+				"  · Deleting a group moves its hosts to ungrouped."))
 }
 
 func (m model) sourceView() string {
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("清单来源"))
+	b.WriteString(titleStyle.Render(T("清单来源", "Sources")))
 	b.WriteString(dimStyle.Render("  " + inventory.ConfigDir()))
 	b.WriteString("\n\n")
 	cfg := m.configPane()
@@ -1159,7 +1168,8 @@ func (m model) sourceView() string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render("tab 切框 · enter 打开 · e 编辑 · a 新增项目 · d 删除项目 · esc 返回"))
+	b.WriteString(helpStyle.Render(T("tab 切框 · enter 打开 · e 编辑 · a 新增项目 · d 删除项目 · esc 返回",
+		"tab switch pane · enter open · e edit · a add project · d delete project · esc back")))
 	return b.String()
 }
 
@@ -1167,7 +1177,7 @@ func (m model) configPane() string {
 	path := m.defaultPath()
 	cur := ""
 	if path == m.inv.Path {
-		cur = "  (当前)"
+		cur = T("  (当前)", "  (current)")
 	}
 	line := path + cur
 	if m.sourcePane == paneConfig {
@@ -1175,18 +1185,18 @@ func (m model) configPane() string {
 	} else {
 		line = "  " + dimStyle.Render(line)
 	}
-	body := titleStyle.Render("默认清单") + "\n" + dimStyle.Render(inventory.ConfigPath(m.prefs.Dir)) + "\n\n" + line
+	body := titleStyle.Render(T("默认清单", "Default inventory")) + "\n" + dimStyle.Render(inventory.ConfigPath(m.prefs.Dir)) + "\n\n" + line
 	return boxStyle.Width(m.paneWidth()).Render(body)
 }
 
 func (m model) projectsPane() string {
 	var b strings.Builder
-	b.WriteString(titleStyle.Render("项目列表"))
+	b.WriteString(titleStyle.Render(T("项目列表", "Projects")))
 	b.WriteString("\n")
 	b.WriteString(dimStyle.Render(inventory.ProjectsPath(m.prefs.Dir)))
 	b.WriteString("\n\n")
 	if len(m.prefs.Projects) == 0 {
-		b.WriteString(dimStyle.Render("暂无项目，按 'a' 新增。"))
+		b.WriteString(dimStyle.Render(T("暂无项目，按 'a' 新增。", "No projects yet, press 'a' to add.")))
 	} else {
 		nameWidth := 12
 		for _, p := range m.prefs.Projects {
@@ -1207,7 +1217,7 @@ func (m model) projectsPane() string {
 			name := padName(p.Name, nameWidth)
 			mark := ""
 			if p.Path == m.inv.Path {
-				mark = "  (当前)"
+				mark = T("  (当前)", "  (current)")
 			}
 			plain := name + "  " + p.Path + mark
 			if m.sourcePane == paneProjects && i == m.sourceCur {

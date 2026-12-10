@@ -1,6 +1,9 @@
 package inventory
 
-import "strings"
+import (
+	"errors"
+	"strings"
+)
 
 const (
 	GroupUngrouped = "ungrouped"
@@ -249,11 +252,11 @@ func (inv *Inventory) VarAt(ref VarRef) (*Group, KV) {
 func (inv *Inventory) AddHost(group, name string, vars []KV) error {
 	name = trim(name)
 	if name == "" {
-		return errf("主机名不能为空")
+		return errors.New(T("主机名不能为空", "host name is required"))
 	}
 	g := inv.EnsureGroup(group)
 	if g.Host(name) != nil {
-		return errf("组 %s 中已存在主机 %s", g.Name, name)
+		return errf(T("组 %s 中已存在主机 %s", "host %s already exists in group %s"), g.Name, name)
 	}
 	g.Hosts = append(g.Hosts, &Host{Name: name, Vars: cloneKV(vars)})
 	inv.Dirty = true
@@ -263,7 +266,7 @@ func (inv *Inventory) AddHost(group, name string, vars []KV) error {
 func (inv *Inventory) UpdateHost(ref HostRef, vars []KV) error {
 	_, h := inv.HostAt(ref)
 	if h == nil {
-		return errf("主机不存在")
+		return errors.New(T("主机不存在", "host not found"))
 	}
 	h.Vars = cloneKV(vars)
 	inv.Dirty = true
@@ -273,7 +276,7 @@ func (inv *Inventory) UpdateHost(ref HostRef, vars []KV) error {
 func (inv *Inventory) DeleteHost(ref HostRef) error {
 	g, h := inv.HostAt(ref)
 	if h == nil {
-		return errf("主机不存在")
+		return errors.New(T("主机不存在", "host not found"))
 	}
 	g.Hosts = append(g.Hosts[:ref.HostIdx], g.Hosts[ref.HostIdx+1:]...)
 	inv.Dirty = true
@@ -283,13 +286,13 @@ func (inv *Inventory) DeleteHost(ref HostRef) error {
 func (inv *Inventory) AddGroup(name string, children []string) error {
 	name = trim(name)
 	if name == "" {
-		return errf("组名不能为空")
+		return errors.New(T("组名不能为空", "group name is required"))
 	}
 	if !validGroupName(name) {
-		return errf("组名不能包含 ':'")
+		return errors.New(T("组名不能包含 ':'", "group name must not contain ':'"))
 	}
 	if inv.Group(name) != nil {
-		return errf("组 %s 已存在", name)
+		return errf(T("组 %s 已存在", "group %s already exists"), name)
 	}
 	inv.Groups = append(inv.Groups, &Group{Name: name, Children: cleanNames(children)})
 	inv.Dirty = true
@@ -299,7 +302,7 @@ func (inv *Inventory) AddGroup(name string, children []string) error {
 func (inv *Inventory) UpdateGroup(name string, children []string) error {
 	g := inv.Group(name)
 	if g == nil {
-		return errf("组不存在")
+		return errors.New(T("组不存在", "group not found"))
 	}
 	g.Children = cleanNames(children)
 	inv.Dirty = true
@@ -315,7 +318,7 @@ func (inv *Inventory) DeleteGroup(name string) error {
 		}
 	}
 	if idx < 0 {
-		return errf("组不存在")
+		return errors.New(T("组不存在", "group not found"))
 	}
 	g := inv.Groups[idx]
 	if name != GroupUngrouped && len(g.Hosts) > 0 {
@@ -347,11 +350,11 @@ func (inv *Inventory) DeleteGroup(name string) error {
 func (inv *Inventory) AddVar(group, key, value string) error {
 	key = trim(key)
 	if key == "" {
-		return errf("变量名不能为空")
+		return errors.New(T("变量名不能为空", "variable name is required"))
 	}
 	g := inv.EnsureGroup(group)
 	if g.GetVar(key) != "" {
-		return errf("组 %s 中已存在变量 %s", g.Name, key)
+		return errf(T("组 %s 中已存在变量 %s", "variable %s already exists in group %s"), g.Name, key)
 	}
 	g.SetVar(key, value)
 	inv.Dirty = true
@@ -361,7 +364,7 @@ func (inv *Inventory) AddVar(group, key, value string) error {
 func (inv *Inventory) UpdateVar(ref VarRef, value string) error {
 	g, kv := inv.VarAt(ref)
 	if g == nil || kv.Key == "" {
-		return errf("变量不存在")
+		return errors.New(T("变量不存在", "variable not found"))
 	}
 	g.SetVar(kv.Key, value)
 	inv.Dirty = true
@@ -371,7 +374,7 @@ func (inv *Inventory) UpdateVar(ref VarRef, value string) error {
 func (inv *Inventory) DeleteVar(ref VarRef) error {
 	g, kv := inv.VarAt(ref)
 	if g == nil || kv.Key == "" {
-		return errf("变量不存在")
+		return errors.New(T("变量不存在", "variable not found"))
 	}
 	g.DeleteVar(kv.Key)
 	inv.Dirty = true

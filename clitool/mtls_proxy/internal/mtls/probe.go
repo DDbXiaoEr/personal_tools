@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -79,12 +80,12 @@ func Probe(cfg Config) Result {
 		leaf := clientInfos[0]
 		res.ClientCert = &leaf
 		if leaf.Expired {
-			res.Error = "客户端证书已过期"
+			res.Error = T("客户端证书已过期", "client certificate expired")
 			res.ErrorClass = "expired"
 			return res
 		}
 		if leaf.NotYetValid {
-			res.Error = "客户端证书尚未生效"
+			res.Error = T("客户端证书尚未生效", "client certificate not yet valid")
 			res.ErrorClass = "not_yet_valid"
 			return res
 		}
@@ -127,7 +128,7 @@ func buildTLSConfig(cfg Config, sni string, now time.Time) (*tls.Config, []CertI
 		}
 		pair, err := tls.X509KeyPair(cfg.CertPEM, keyPEM)
 		if err != nil {
-			return nil, nil, fmt.Errorf("加载证书和私钥: %w", err)
+			return nil, nil, fmt.Errorf(T("加载证书和私钥: %w", "load certificate and key: %w"), err)
 		}
 		tlsCfg.Certificates = []tls.Certificate{pair}
 		infos, err = InfosFromTLSCert(pair, now)
@@ -148,7 +149,7 @@ func buildTLSConfig(cfg Config, sni string, now time.Time) (*tls.Config, []CertI
 	if len(cfg.CAPEM) > 0 {
 		pool := x509.NewCertPool()
 		if !pool.AppendCertsFromPEM(cfg.CAPEM) {
-			return nil, nil, fmt.Errorf("CA 内容不含有效 PEM 证书")
+			return nil, nil, errors.New(T("CA 内容不含有效 PEM 证书", "CA content has no valid PEM certificate"))
 		}
 		tlsCfg.RootCAs = pool
 	} else if cfg.CAFile != "" {
@@ -173,7 +174,7 @@ func handshake(ctx context.Context, hostport string, tlsCfg *tls.Config, res *Re
 	defer conn.Close()
 	tc, ok := conn.(*tls.Conn)
 	if !ok {
-		return fmt.Errorf("非 TLS 连接")
+		return errors.New(T("非 TLS 连接", "non-TLS connection"))
 	}
 	fillFromState(res, tc.ConnectionState(), now)
 	return nil
@@ -199,7 +200,7 @@ func httpProbe(ctx context.Context, cfg Config, hostport, sni, urlPath string, t
 			tc, ok := c.(*tls.Conn)
 			if !ok {
 				c.Close()
-				return nil, fmt.Errorf("非 TLS 连接")
+				return nil, errors.New(T("非 TLS 连接", "non-TLS connection"))
 			}
 			mu.Lock()
 			tlsConn = tc

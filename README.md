@@ -491,9 +491,20 @@ make
 # 构建 Linux 版本
 make linux
 
+# 所有 TUI 工具中文版（默认即中文，等价于 make）
+make build-zhcn
+
+# 所有 TUI 工具英文版，输出为 <bin>-en（如 bin/clitool/sshman-en）
+make build-en
+
+# 单个工具英文版，如 make build-sshman-en / build-occonfig-en / build-mtlsproxy-en
+make build-<target>-en
+
 # 清理
 make clean
 ```
+
+TUI 工具文案为中英双语，编译期选择：默认（`make` / `make build-zhcn`）编译中文版，`make build-en` 通过 `-ldflags "-X main.lang=en"`（及各 internal 包的 `-X`）链接出英文版，二进制名加 `-en` 后缀，两个语言版可共存。
 
 ## 环境要求
 

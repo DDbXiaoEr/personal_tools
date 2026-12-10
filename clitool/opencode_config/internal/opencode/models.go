@@ -2,6 +2,7 @@ package opencode
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,11 +33,11 @@ func ResolveAPIKey(v string) (string, error) {
 	if m := envRefRe.FindStringSubmatch(v); m != nil {
 		name := strings.TrimSpace(m[1])
 		if name == "" {
-			return "", fmt.Errorf("apiKey 环境变量名不能为空")
+			return "", errors.New(T("apiKey 环境变量名不能为空", "apiKey env var name is required"))
 		}
 		val := os.Getenv(name)
 		if val == "" {
-			return "", fmt.Errorf("环境变量 %s 未设置", name)
+			return "", fmt.Errorf(T("环境变量 %s 未设置", "env var %s not set"), name)
 		}
 		return val, nil
 	}
@@ -47,14 +48,14 @@ func ResolveAPIKey(v string) (string, error) {
 func ModelsURL(baseURL string) (string, error) {
 	baseURL = strings.TrimSpace(baseURL)
 	if baseURL == "" {
-		return "", fmt.Errorf("baseURL 不能为空")
+		return "", errors.New(T("baseURL 不能为空", "baseURL is required"))
 	}
 	u, err := url.Parse(baseURL)
 	if err != nil || u.Scheme == "" || u.Host == "" {
-		return "", fmt.Errorf("无效 baseURL: %s", baseURL)
+		return "", fmt.Errorf(T("无效 baseURL: %s", "invalid baseURL: %s"), baseURL)
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
-		return "", fmt.Errorf("baseURL 仅支持 http(s)")
+		return "", errors.New(T("baseURL 仅支持 http(s)", "baseURL only supports http(s)"))
 	}
 	path := strings.TrimSuffix(u.Path, "/")
 	if !strings.HasSuffix(path, "/models") {
@@ -92,25 +93,25 @@ func fetchModels(client *http.Client, baseURL, apiKey string) ([]RemoteModel, er
 	req.Header.Set("Accept", "application/json")
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("拉取模型失败: %w", err)
+		return nil, fmt.Errorf(T("拉取模型失败: %w", "failed to fetch models: %w"), err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxModelsBody+1))
 	if err != nil {
-		return nil, fmt.Errorf("读取模型列表失败: %w", err)
+		return nil, fmt.Errorf(T("读取模型列表失败: %w", "failed to read model list: %w"), err)
 	}
 	if len(body) > maxModelsBody {
-		return nil, fmt.Errorf("模型列表响应过大")
+		return nil, errors.New(T("模型列表响应过大", "model list response too large"))
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("拉取模型失败: HTTP %d %s", resp.StatusCode, snippet(body, 160))
+		return nil, fmt.Errorf(T("拉取模型失败: HTTP %d %s", "failed to fetch models: HTTP %d %s"), resp.StatusCode, snippet(body, 160))
 	}
 	models, err := parseModelsResponse(body)
 	if err != nil {
 		return nil, err
 	}
 	if len(models) == 0 {
-		return nil, fmt.Errorf("接口未返回任何模型")
+		return nil, errors.New(T("接口未返回任何模型", "API returned no models"))
 	}
 	return models, nil
 }
@@ -118,7 +119,7 @@ func fetchModels(client *http.Client, baseURL, apiKey string) ([]RemoteModel, er
 func parseModelsResponse(body []byte) ([]RemoteModel, error) {
 	body = bytesTrim(body)
 	if len(body) == 0 {
-		return nil, fmt.Errorf("解析模型列表失败: 空响应")
+		return nil, errors.New(T("解析模型列表失败: 空响应", "failed to parse model list: empty response"))
 	}
 	if body[0] == '[' {
 		return parseModelList(body)
@@ -128,7 +129,7 @@ func parseModelsResponse(body []byte) ([]RemoteModel, error) {
 		Models json.RawMessage `json:"models"`
 	}
 	if err := json.Unmarshal(body, &wrap); err != nil {
-		return nil, fmt.Errorf("解析模型列表失败: %w", err)
+		return nil, fmt.Errorf(T("解析模型列表失败: %w", "failed to parse model list: %w"), err)
 	}
 	raw := wrap.Data
 	if len(raw) == 0 {
@@ -188,7 +189,7 @@ func parseModelList(raw json.RawMessage) ([]RemoteModel, error) {
 		}
 		return dedupeModels(out), nil
 	}
-	return nil, fmt.Errorf("解析模型列表失败: 无法识别的响应格式")
+	return nil, errors.New(T("解析模型列表失败: 无法识别的响应格式", "failed to parse model list: unrecognized response format"))
 }
 
 func dedupeModels(in []RemoteModel) []RemoteModel {

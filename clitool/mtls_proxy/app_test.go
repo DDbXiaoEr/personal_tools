@@ -103,7 +103,7 @@ func TestViewModelRenders(t *testing.T) {
 	m := newModel(ctl)
 	m.width, m.height = 80, 24
 
-	if out := m.View(); !strings.Contains(out, "暂无") {
+	if out := m.View(); !strings.Contains(out, T("暂无", "No forwards")) {
 		t.Fatalf("empty view: %s", out)
 	}
 
@@ -119,13 +119,13 @@ func TestViewModelRenders(t *testing.T) {
 	}
 
 	m.mode = modeForm
-	if out := m.View(); !strings.Contains(out, "新增转发配置") {
+	if out := m.View(); !strings.Contains(out, T("新增转发配置", "Add forward")) {
 		t.Fatalf("form view: %s", out)
 	}
 
 	m.mode = modeConfirm
 	m.pending = pendingDelete
-	if out := m.View(); !strings.Contains(out, "确定删除") {
+	if out := m.View(); !strings.Contains(out, T("确定删除", "Delete")) {
 		t.Fatalf("confirm view: %s", out)
 	}
 }
@@ -206,7 +206,7 @@ func TestForwardEdit(t *testing.T) {
 		t.Fatalf("form not prefilled: name=%q listen=%q",
 			got.form.fields[fwName].text(), got.form.fields[fwListen].text())
 	}
-	if out := got.View(); !strings.Contains(out, "编辑转发配置") {
+	if out := got.View(); !strings.Contains(out, T("编辑转发配置", "Edit forward")) {
 		t.Fatalf("edit title missing: %s", out)
 	}
 
@@ -248,7 +248,7 @@ func TestFormEditSavesStatus(t *testing.T) {
 	if fw := got.forwards[0]; fw.Name != "ctrl+s 修改" {
 		t.Fatalf("name not updated: %+v", fw)
 	}
-	if !strings.Contains(got.status, "已更新配置") {
+	if !strings.Contains(got.status, T("已更新配置", "updated")) {
 		t.Fatalf("unexpected status: %s", got.status)
 	}
 }
@@ -264,13 +264,13 @@ func TestHelpLinePinnedToBottom(t *testing.T) {
 	if len(lines) != 24 {
 		t.Fatalf("want 24 lines, got %d:\n%s", len(lines), out)
 	}
-	if last := lines[len(lines)-1]; !strings.Contains(last, "a 新增") {
+	if last := lines[len(lines)-1]; !strings.Contains(last, T("a 新增", "a add")) {
 		t.Fatalf("help not on bottom line: %q", last)
 	}
 
 	m.showHelp = true
 	out = m.View()
-	if !strings.Contains(out, "提示：") {
+	if !strings.Contains(out, T("提示：", "Tips:")) {
 		t.Fatalf("expanded help missing: %s", out)
 	}
 }

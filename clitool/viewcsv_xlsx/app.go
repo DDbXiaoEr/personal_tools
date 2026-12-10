@@ -34,7 +34,7 @@ type model struct {
 func newModel(files []*tableview.File, noHeader bool) model {
 	ti := textinput.New()
 	ti.Prompt = ""
-	ti.Placeholder = "输入关键字，回车确认"
+	ti.Placeholder = T("输入关键字，回车确认", "type keyword, press enter")
 	ti.CharLimit = 200
 
 	m := model{
@@ -369,10 +369,10 @@ func (m model) headerView() string {
 func (m model) bodyView() string {
 	sh := m.sheet()
 	if sh == nil {
-		return dimStyle.Render("空文件") + "\n"
+		return dimStyle.Render(T("空文件", "empty file")) + "\n"
 	}
 	if len(sh.Rows) == 0 {
-		return dimStyle.Render("空表") + "\n"
+		return dimStyle.Render(T("空表", "empty sheet")) + "\n"
 	}
 	var b strings.Builder
 	f := m.file()
@@ -410,9 +410,9 @@ func (m model) bodyView() string {
 	}
 	if len(show) == 0 {
 		if q := m.term(); q != "" {
-			b.WriteString(dimStyle.Render(fmt.Sprintf("未找到匹配 %q", q)) + "\n")
+			b.WriteString(dimStyle.Render(fmt.Sprintf(T("未找到匹配 %q", "no match for %q"), q)) + "\n")
 		} else {
-			b.WriteString(dimStyle.Render("暂无数据") + "\n")
+			b.WriteString(dimStyle.Render(T("暂无数据", "no data")) + "\n")
 		}
 		return b.String()
 	}
@@ -444,17 +444,17 @@ func (m model) bodyView() string {
 	shown := end - start
 	if total == 0 {
 		if q != "" {
-			b.WriteString(dimStyle.Render(fmt.Sprintf("未找到匹配 %q", q)))
+			b.WriteString(dimStyle.Render(fmt.Sprintf(T("未找到匹配 %q", "no match for %q"), q)))
 			b.WriteByte('\n')
 		}
 		return b.String()
 	}
-	b.WriteString(dimStyle.Render(fmt.Sprintf("行 %d-%d / %d", start+1, start+shown, total)))
+	b.WriteString(dimStyle.Render(fmt.Sprintf(T("行 %d-%d / %d", "rows %d-%d / %d"), start+1, start+shown, total)))
 	if q != "" {
-		b.WriteString(dimStyle.Render(fmt.Sprintf("  · 匹配 %d / 共 %d 行", total, m.total)))
+		b.WriteString(dimStyle.Render(fmt.Sprintf(T("  · 匹配 %d / 共 %d 行", "  · matched %d / %d rows"), total, m.total)))
 	}
 	if colOff > 0 {
-		b.WriteString(dimStyle.Render(fmt.Sprintf("  · 列偏移 %d", colOff)))
+		b.WriteString(dimStyle.Render(fmt.Sprintf(T("  · 列偏移 %d", "  · col offset %d"), colOff)))
 	}
 	b.WriteByte('\n')
 	return b.String()
@@ -462,9 +462,9 @@ func (m model) bodyView() string {
 
 func (m model) searchView() string {
 	if m.searching {
-		line := labelStyle.Render("搜索 ") + m.search.View()
+		line := labelStyle.Render(T("搜索 ", "search ")) + m.search.View()
 		if q := m.term(); q != "" {
-			line += dimStyle.Render(fmt.Sprintf("  %d 行匹配", len(m.data)))
+			line += dimStyle.Render(fmt.Sprintf(T("  %d 行匹配", "  %d rows matched"), len(m.data)))
 		}
 		return line
 	}
@@ -472,7 +472,7 @@ func (m model) searchView() string {
 	if q == "" {
 		return ""
 	}
-	return dimStyle.Render(fmt.Sprintf("筛选 %q · 匹配 %d / 共 %d 行 · esc 清除 · / 修改", q, len(m.data), m.total))
+	return dimStyle.Render(fmt.Sprintf(T("筛选 %q · 匹配 %d / 共 %d 行 · esc 清除 · / 修改", "filter %q · %d / %d rows · esc clear · / edit"), q, len(m.data), m.total))
 }
 
 func trimCols(rows [][]string, off int) [][]string {
@@ -571,11 +571,11 @@ func renderSep(widths []int, left, mid, right string) string {
 
 func (m model) helpLine() string {
 	if len(m.files) > 1 {
-		return "tab/shift+tab 切换文件 · [/] 切换工作表 · ↑↓←→ 滚动 · / 搜索 · q 退出"
+		return T("tab/shift+tab 切换文件 · [/] 切换工作表 · ↑↓←→ 滚动 · / 搜索 · q 退出", "tab/shift+tab file · [/] sheet · ↑↓←→ scroll · / search · q quit")
 	}
 	f := m.file()
 	if f != nil && len(f.Sheets) > 1 {
-		return "[/] 切换工作表 · ↑↓←→ 滚动 · / 搜索 · q 退出"
+		return T("[/] 切换工作表 · ↑↓←→ 滚动 · / 搜索 · q 退出", "[/] sheet · ↑↓←→ scroll · / search · q quit")
 	}
-	return "↑↓←→ 滚动 · / 搜索 · q 退出"
+	return T("↑↓←→ 滚动 · / 搜索 · q 退出", "↑↓←→ scroll · / search · q quit")
 }

@@ -33,7 +33,7 @@ func Expand(patterns []string) ([]string, error) {
 				return nil, err
 			}
 			if len(matches) == 0 {
-				return nil, fmt.Errorf("没有匹配 %q 的文件", pattern)
+				return nil, fmt.Errorf(T("没有匹配 %q 的文件", "no file matches %q"), pattern)
 			}
 			sort.Strings(matches)
 			for _, m := range matches {
@@ -142,9 +142,9 @@ func SelectSheets(sheets []string, sheet string) ([]string, error) {
 	}
 	if idx, err := strconv.Atoi(sheet); err == nil {
 		if idx < 1 || idx > len(sheets) {
-			return nil, fmt.Errorf("工作表序号 %d 超出范围 (1-%d)", idx, len(sheets))
+			return nil, fmt.Errorf(T("工作表序号 %d 超出范围 (1-%d)", "sheet index %d out of range (1-%d)"), idx, len(sheets))
 		}
 		return []string{sheets[idx-1]}, nil
 	}
-	return nil, fmt.Errorf("找不到工作表 %q", sheet)
+	return nil, fmt.Errorf(T("找不到工作表 %q", "sheet %q not found"), sheet)
 }

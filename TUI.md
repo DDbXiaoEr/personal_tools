@@ -18,13 +18,41 @@ clitool/<tool_dir>/
   app.go                  # model / Update / View / 列表与确认
   form.go                 # 通用表单字段（有编辑表单才需要）
   styles.go               # lipgloss 样式，禁止把颜色散落在 app.go
+  i18n.go                 # T(zh, en) 双语助手，见下文「双语」
   internal/<pkg>/         # 解析、写出、领域类型；TUI 不直接读写文件细节
+    i18n.go               # internal 包有用户可见错误消息时才需要
     <pkg>_test.go
 ```
 
 - 目录用 snake_case（`shell_rc_manage`），二进制名可缩短（`shellman`、`occonfig`、`sshman`）。
 - `package main` 只放 UI；解析/保存/默认路径全部进 `internal/`。
-- 文案中文，标识符英文。不要加注释，除非行为不直观。
+- 文案走 `T()` 双语，标识符英文。不要加注释，除非行为不直观。
+
+## 双语（i18n）
+
+用户可见文案全部经 `T("中文", "English")` 输出，编译期选语言，默认中文：
+
+```go
+// i18n.go
+var lang = "zh"
+
+func T(zh, en string) string {
+	if lang == "en" {
+		return en
+	}
+	return zh
+}
+```
+
+- `lang` 用 `-ldflags "-X <模块路径>.lang=en"` 链接期覆盖。`package main` 的写 `-X main.lang=en`；internal 包各写各的，如 `-X ansiman/internal/inventory.lang=en`。
+- 根 Makefile 已有 `build-zhcn`（默认中文）与 `build-en`（英文，输出 `<bin>-en`）；每个 TUI 工具用 `$(eval $(call i18n,...))` 注册。
+- 规则：
+  - 中文串逐字节保持不变，只是外包 `T(...)`；两种语言的格式串动词和参数个数必须一致。
+  - 写进文件的数据不翻译（分组哨兵、choice 配置值、键名）；数据哨兵要显示时用显示映射（如 `catDisplay`），不要翻译常量本身。
+  - 参与 `==` / `switch` / `strings.Contains` 比较的字符串，两侧必须用同一个 `T(...)` 调用或同为数据。
+  - 无参数的 `fmt.Errorf(T(...))` 过不了 vet，用 `errors.New(T(...))` 或 `fmt.Errorf("%s", T(...))`。
+  - 英文要简短：底栏一项不超过 2 个词，表单 label 不超过列宽（16/24）。
+  - 常用词统一：save / add / edit / delete / reload / quit / help / Tips: / Saved to %s / No changes to save / Delete "%s"? (y/n) / Unsaved changes, quit anyway? / No entries yet, press 'a' to add.
 
 ## 样式（必须原样复用）
 
@@ -225,7 +253,6 @@ TUI 只调这些 API。测试写在 `internal/`，覆盖解析、写出、备份
 ## Makefile
 
 根目录 `Makefile` 为每个工具加一对 target，TUI 用 `-ldflags "-s -w"`：
-
 根目录 `Makefile` 用 `$(eval $(call cli,...))` 注册工具，不要再手写 `cd`：
 
 ```make
@@ -234,13 +261,15 @@ $(eval $(call cli,<bin>,clitool/<tool_dir>,<bin>,<bin>,$(STRIP)))
 
 并挂到 `build-clitool` / `linux-clitool`。配方是 `go -C <dir> build`，`-o $$(pwd)/bin/clitool/<bin>`。
 
+双语另用 `$(eval $(call i18n,<target>,clitool/<tool_dir>,<bin>,-ldflags "-s -w -X main.lang=en [internal 包的 -X ...]"))` 注册，并挂到 `build-en`；中文走普通 `cli` target，`build-zhcn` 聚合即可。
+
 ## README
 
 中英 README 都要加一节：做什么、命令、flag、快捷键表、保存/备份约定。快捷键表与底栏文案一致。
 
 ## 反例（不要做）
 
-- 新配色、无边框表单、英文底栏
+- 新配色、无边框表单、绕过 `T()` 的硬编码单语文案（含英文底栏直写）
 - 表单 `ctrl+s` 直接写文件
 - 删除/脏退出不确认
 - 把 lipgloss 样式写进 `model.go`
