@@ -10,6 +10,7 @@ A collection of personal CLI and MCP tools for daily development and operations.
 my-tools/
 ├── clitool/              # CLI tools
 │   ├── markdown2pdf/     # Markdown to PDF converter
+│   ├── docx2markdown/    # DOCX to Markdown converter
 │   ├── ssh_config_manage/# SSH config manager
 │   ├── viewcsv_xlsx/     # CSV / XLSX viewer
 │   ├── opencode_config/  # opencode config manager TUI
@@ -34,6 +35,33 @@ markdown2pdf -i input.md -o output.pdf
 # Or simply
 markdown2pdf input.md
 ```
+
+### docx2markdown
+
+Convert Word documents (.docx) to Markdown. Supports headings, ordered / unordered lists, tables, bold / italic / strikethrough, and hyperlinks. Embedded images are exported to files and referenced with relative paths, while TOCs and page breaks are skipped.
+
+```bash
+# Usage (output defaults to the input's name with a .md extension, next to the input file)
+docx2markdown -i input.docx -o output.md
+
+# Or simply
+docx2markdown input.docx
+
+# Skip image extraction
+docx2markdown input.docx --no-images
+
+# Custom image directory (relative to the output file's directory, default: images)
+docx2markdown -images-dir assets input.docx
+```
+
+**Flags:**
+
+| Flag | Description |
+|------|-------------|
+| `-i` | Input .docx file; can also be passed as a positional argument |
+| `-o` | Output .md file; defaults to the input's name (`.md` extension) next to the input file |
+| `-images-dir` | Directory to save extracted images, relative to the output file's directory, default `images` |
+| `-no-images` | Skip image extraction, keep the image name as alt text |
 
 ### ssh_config_manage
 
@@ -508,5 +536,5 @@ TUI tools are bilingual with the language selected at link time: the default (`m
 
 ## Requirements
 
-- Go 1.25+ (required by occonfig)
+- Go 1.26+ (required by markdown2pdf, docx2markdown, occonfig)
 - Chrome/Chromium (required by markdown2pdf)

@@ -5,7 +5,7 @@ STRIP := -ldflags "-s -w"
 
 all: build
 
-build: build-markdown2pdf build-zhcn build-en build-mcptool
+build: build-markdown2pdf build-docx2markdown build-zhcn build-en build-mcptool
 
 linux: linux-clitool linux-mcptool
 
@@ -23,6 +23,7 @@ linux-$(1):
 endef
 
 $(eval $(call cli,markdown2pdf,clitool/markdown2pdf,markdown2pdf,markdown2pdf,))
+$(eval $(call cli,docx2markdown,clitool/docx2markdown,docx2markdown,docx2markdown,$(STRIP)))
 $(eval $(call cli,sshman,clitool/ssh_config_manage,sshman,sshman,$(STRIP)))
 $(eval $(call cli,viewcsv_xlsx,clitool/viewcsv_xlsx,viewcsv_xlsx,viewcsv_xlsx,$(STRIP)))
 $(eval $(call cli,occonfig,clitool/opencode_config,occonfig,occonfig,$(STRIP)))
@@ -58,9 +59,9 @@ build-zhcn: build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-
 
 build-en: build-sshman-en build-viewcsv_xlsx-en build-occonfig-en build-shellman-en build-ansibleman-en build-mtlsproxy-en
 
-build-clitool: build-markdown2pdf build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-mtlsproxy
+build-clitool: build-markdown2pdf build-docx2markdown build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-mtlsproxy
 
-linux-clitool: linux-markdown2pdf linux-sshman linux-viewcsv_xlsx linux-occonfig linux-shellman linux-ansiman linux-mtlsproxy \
+linux-clitool: linux-markdown2pdf linux-docx2markdown linux-sshman linux-viewcsv_xlsx linux-occonfig linux-shellman linux-ansiman linux-mtlsproxy \
 	linux-sshman-en linux-viewcsv_xlsx-en linux-occonfig-en linux-shellman-en linux-ansibleman-en linux-mtlsproxy-en
 
 # $(call mcp,target,pkg)

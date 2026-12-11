@@ -10,6 +10,7 @@
 my-tools/
 ├── clitool/              # CLI 工具
 │   ├── markdown2pdf/     # Markdown 转 PDF
+│   ├── docx2markdown/    # DOCX 转 Markdown
 │   ├── ssh_config_manage/# SSH 配置管理
 │   ├── viewcsv_xlsx/     # CSV / XLSX 查看器
 │   ├── opencode_config/  # opencode 配置管理 TUI
@@ -34,6 +35,33 @@ markdown2pdf -i input.md -o output.pdf
 # 或直接
 markdown2pdf input.md
 ```
+
+### docx2markdown
+
+将 Word 文档（.docx）转换为 Markdown。支持标题、有序 / 无序列表、表格、加粗 / 斜体 / 删除线、超链接；内嵌图片自动导出为文件并用相对路径引用，目录（TOC）和分页符自动跳过。
+
+```bash
+# 使用（默认输出与输入同名，后缀改为 .md，生成在输入文件旁边）
+docx2markdown -i input.docx -o output.md
+
+# 或直接
+docx2markdown input.docx
+
+# 不导出图片
+docx2markdown input.docx --no-images
+
+# 自定义图片目录（相对输出文件所在目录，默认 images）
+docx2markdown -images-dir assets input.docx
+```
+
+**flag：**
+
+| 参数 | 说明 |
+|------|------|
+| `-i` | 输入的 .docx 文件，也可直接作为位置参数传入 |
+| `-o` | 输出的 .md 文件；省略时与输入同名（后缀 `.md`），生成在输入文件所在目录 |
+| `-images-dir` | 图片导出目录，相对输出文件所在目录，默认 `images` |
+| `-no-images` | 不导出图片，仅保留图片名作为替代文本 |
 
 ### ssh_config_manage
 
@@ -508,5 +536,5 @@ TUI 工具文案为中英双语，编译期选择：默认（`make` / `make buil
 
 ## 环境要求
 
-- Go 1.25+（occonfig 需要）
+- Go 1.26+（markdown2pdf、docx2markdown、occonfig 需要）
 - Chrome/Chromium (markdown2pdf 需要)
