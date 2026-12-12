@@ -97,7 +97,7 @@ sshman -file ~/.ssh/config
 
 模板包含 User、Port、IdentityFile，保存在 ssh config 内部的特殊注释行中（`# sshman-template: <模板名>\t<User>\t<Port>\t<IdentityFile>`），不会被 ssh 解析。主列表用 `◆` 标出模板、`●` 标出主机，模板在 `── 模板 ──` 分组下直接查看和编辑。`n` 新建模板，`T` 将当前主机存为模板；`t` 从模板创建主机，选中模板后进入编辑界面，只需填写 HostName（IP 或主机名），别名留空会自动使用 HostName。
 
-表单中 `tab` 切字段，`ctrl+s` 应用到内存，`esc` 取消。保存时才写盘。「分组」字段聚焦时按 `←` / `→` 在现有分组间循环选择（末项为「未分组」），也可以直接输入新分组名。
+表单中 `tab` 切字段，`ctrl+s` 应用到内存，`esc` 取消。保存时才写盘。「分组」字段聚焦时按 `←` / `→` 在现有分组间循环选择（末项为「未分组」），也可以直接输入新分组名。「ProxyJump」字段聚焦时按 `←` / `→` 从现有主机列表中选择跳板机（编辑当前主机时会排除自身），也可以手动输入任意值；保存时会拒绝把跳板机设为主机自身。「仅用指定密钥」（IdentitiesOnly）字段按 `←` / `→` 在 不设置 / yes / no 间切换，控制是否只使用 IdentityFile 指定的密钥。批量新增（`A`）的公共选项同样支持 ProxyJump 选择与 IdentitiesOnly 开关。
 
 ### viewcsv_xlsx
 

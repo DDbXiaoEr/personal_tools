@@ -27,9 +27,19 @@ const (
 	modeConfirmQuit
 )
 
-var knownKeys = []string{"HostName", "User", "Port", "IdentityFile", "ProxyJump"}
+var knownKeys = []string{"HostName", "User", "Port", "IdentityFile", "IdentitiesOnly", "ProxyJump"}
+
+const (
+	identitiesOnlyInputIndex = 5
+	proxyJumpInputIndex      = 6
+
+	bulkIdentitiesOnlyInputIndex = 3
+	bulkProxyJumpInputIndex      = 4
+)
 
 var groupInputIndex = len(knownKeys) + 1
+
+var identitiesOnlyStates = []string{"", "yes", "no"}
 
 type model struct {
 	path      string
@@ -93,7 +103,8 @@ func (m *model) newInputs() {
 		{"User", "root"},
 		{"Port", "22"},
 		{"IdentityFile", "~/.ssh/id_rsa"},
-		{"ProxyJump", "bastion"},
+		{T("仅用指定密钥", "IdentitiesOnly"), T("留空=不设置，←/→ 切换", "empty=unset, ←/→ cycle")},
+		{"ProxyJump", T("如：bastion，←/→ 从主机选", "e.g. bastion, ←/→ pick from hosts")},
 		{T("分组", "Group"), T("prod，←/→ 选择分组，留空为未分组", "prod, ←/→ select, empty = ungrouped")},
 	}
 	m.inputs = make([]textinput.Model, len(defs))
@@ -111,7 +122,7 @@ func (m *model) newInputs() {
 func (m *model) loadHostIntoForm(h *sshconfig.Host) {
 	m.newInputs()
 	if h != nil {
-		vals := []string{h.Name, h.Get("HostName"), h.Get("User"), h.Get("Port"), h.Get("IdentityFile"), h.Get("ProxyJump"), h.Group}
+		vals := []string{h.Name, h.Get("HostName"), h.Get("User"), h.Get("Port"), h.Get("IdentityFile"), strings.ToLower(h.Get("IdentitiesOnly")), h.Get("ProxyJump"), h.Group}
 		for i, v := range vals {
 			m.inputs[i].SetValue(v)
 		}
@@ -134,7 +145,8 @@ func (m *model) loadBulkForm() {
 		{"User", "root"},
 		{"Port", "22"},
 		{"IdentityFile", "~/.ssh/id_rsa"},
-		{"ProxyJump", "bastion"},
+		{T("仅用指定密钥", "IdentitiesOnly"), T("留空=不设置，←/→ 切换", "empty=unset, ←/→ cycle")},
+		{"ProxyJump", T("如：bastion，←/→ 从主机选", "e.g. bastion, ←/→ pick from hosts")},
 	}
 	m.bulkInputs = make([]textinput.Model, len(defs))
 	m.bulkLabels = make([]string, len(defs))
@@ -148,7 +160,7 @@ func (m *model) loadBulkForm() {
 	}
 	if idx, ok := m.selectedHost(); ok {
 		h := m.cfg.Hosts[idx]
-		vals := []string{h.Get("User"), h.Get("Port"), h.Get("IdentityFile"), h.Get("ProxyJump")}
+		vals := []string{h.Get("User"), h.Get("Port"), h.Get("IdentityFile"), strings.ToLower(h.Get("IdentitiesOnly")), h.Get("ProxyJump")}
 		for i, v := range vals {
 			m.bulkInputs[i].SetValue(v)
 		}
@@ -179,11 +191,14 @@ func (m model) groupFormOptions() []string {
 }
 
 func (m *model) cycleGroupChoice(delta int) {
-	opts := m.groupFormOptions()
+	cycleTextChoice(&m.inputs[groupInputIndex], m.groupFormOptions(), delta)
+}
+
+func cycleTextChoice(ti *textinput.Model, opts []string, delta int) {
 	if len(opts) == 0 {
 		return
 	}
-	cur := strings.TrimSpace(m.inputs[groupInputIndex].Value())
+	cur := strings.TrimSpace(ti.Value())
 	idx := -1
 	for i, o := range opts {
 		if o == cur {
@@ -197,7 +212,34 @@ func (m *model) cycleGroupChoice(delta int) {
 	} else if delta < 0 {
 		next = len(opts) - 1
 	}
-	m.inputs[groupInputIndex].SetValue(opts[next])
+	ti.SetValue(opts[next])
+}
+
+func (m model) jumpHostOptions(exclude *sshconfig.Host) []string {
+	var opts []string
+	for _, h := range m.cfg.Hosts {
+		if h == exclude {
+			continue
+		}
+		opts = append(opts, h.Name)
+	}
+	return opts
+}
+
+func (m *model) cycleIdentitiesOnly(delta int) {
+	cycleTextChoice(&m.inputs[identitiesOnlyInputIndex], identitiesOnlyStates, delta)
+}
+
+func (m *model) cycleProxyJump(delta int) {
+	cycleTextChoice(&m.inputs[proxyJumpInputIndex], m.jumpHostOptions(m.editing), delta)
+}
+
+func (m *model) cycleBulkIdentitiesOnly(delta int) {
+	cycleTextChoice(&m.bulkInputs[bulkIdentitiesOnlyInputIndex], identitiesOnlyStates, delta)
+}
+
+func (m *model) cycleBulkProxyJump(delta int) {
+	cycleTextChoice(&m.bulkInputs[bulkProxyJumpInputIndex], m.jumpHostOptions(nil), delta)
 }
 
 func (m model) totalItems() int {
@@ -639,6 +681,9 @@ func (m *model) buildHostFromForm() *sshconfig.Host {
 	h := &sshconfig.Host{Name: name, Group: normalizeGroupName(strings.TrimSpace(m.inputs[groupInputIndex].Value()))}
 	for i, key := range knownKeys {
 		v := strings.TrimSpace(m.inputs[i+1].Value())
+		if key == "IdentitiesOnly" {
+			v = strings.ToLower(v)
+		}
 		if v != "" {
 			h.Options = append(h.Options, sshconfig.Option{Key: key, Value: v})
 		}
@@ -840,6 +885,11 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.isErr = true
 			return m, nil
 		}
+		if pj := h.Get("ProxyJump"); pj != "" && strings.EqualFold(pj, h.Name) {
+			m.msg = T("跳板机不能是主机自身", "ProxyJump cannot be the host itself")
+			m.isErr = true
+			return m, nil
+		}
 		if m.editing != nil {
 			m.editing.Name = h.Name
 			m.editing.Group = h.Group
@@ -872,13 +922,32 @@ func (m model) updateForm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	if m.focus == groupInputIndex {
+	switch m.focus {
+	case groupInputIndex:
 		switch msg.String() {
 		case "left":
 			m.cycleGroupChoice(-1)
 			return m, nil
 		case "right":
 			m.cycleGroupChoice(1)
+			return m, nil
+		}
+	case identitiesOnlyInputIndex:
+		switch msg.String() {
+		case "left":
+			m.cycleIdentitiesOnly(-1)
+			return m, nil
+		case "right":
+			m.cycleIdentitiesOnly(1)
+			return m, nil
+		}
+	case proxyJumpInputIndex:
+		switch msg.String() {
+		case "left":
+			m.cycleProxyJump(-1)
+			return m, nil
+		case "right":
+			m.cycleProxyJump(1)
 			return m, nil
 		}
 	}
@@ -925,6 +994,27 @@ func (m model) updateBulk(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if m.focus > len(m.bulkInputs)-1 {
 				m.focus = len(m.bulkInputs)
 			}
+		}
+	}
+
+	switch m.focus {
+	case bulkIdentitiesOnlyInputIndex:
+		switch msg.String() {
+		case "left":
+			m.cycleBulkIdentitiesOnly(-1)
+			return m, nil
+		case "right":
+			m.cycleBulkIdentitiesOnly(1)
+			return m, nil
+		}
+	case bulkProxyJumpInputIndex:
+		switch msg.String() {
+		case "left":
+			m.cycleBulkProxyJump(-1)
+			return m, nil
+		case "right":
+			m.cycleBulkProxyJump(1)
+			return m, nil
 		}
 	}
 
@@ -1132,10 +1222,13 @@ func (m *model) submitBulk() error {
 }
 
 func (m *model) bulkSharedOptions() []sshconfig.Option {
-	keys := []string{"User", "Port", "IdentityFile", "ProxyJump"}
+	keys := []string{"User", "Port", "IdentityFile", "IdentitiesOnly", "ProxyJump"}
 	var opts []sshconfig.Option
 	for i, key := range keys {
 		v := strings.TrimSpace(m.bulkInputs[i].Value())
+		if key == "IdentitiesOnly" {
+			v = strings.ToLower(v)
+		}
 		if v != "" {
 			opts = append(opts, sshconfig.Option{Key: key, Value: v})
 		}
@@ -1505,7 +1598,7 @@ func (m model) formView() string {
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render(T("tab/shift+tab 切换 · ctrl+s 确认 · esc 取消", "tab/shift+tab switch · ctrl+s save · esc cancel")))
+	b.WriteString(helpStyle.Render(T("tab/shift+tab 切换 · ←/→ 选分组/跳板机/开关 · ctrl+s 确认 · esc 取消", "tab/shift+tab move · ←/→ pick group/jump/toggle · ctrl+s save · esc cancel")))
 	return b.String()
 }
 
@@ -1541,6 +1634,6 @@ func (m model) bulkView() string {
 		b.WriteString(errStyle.Render(m.msg))
 		b.WriteString("\n")
 	}
-	b.WriteString(helpStyle.Render(T("tab/shift+tab 切换 · ctrl+s 确认 · esc 取消", "tab/shift+tab switch · ctrl+s save · esc cancel")))
+	b.WriteString(helpStyle.Render(T("tab/shift+tab 切换 · ←/→ 选跳板机/开关 · ctrl+s 确认 · esc 取消", "tab/shift+tab move · ←/→ pick jump/toggle · ctrl+s save · esc cancel")))
 	return b.String()
 }

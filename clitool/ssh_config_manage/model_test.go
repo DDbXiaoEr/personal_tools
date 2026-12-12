@@ -343,3 +343,104 @@ func TestFormCycleThenSubmitUsesGroup(t *testing.T) {
 		t.Fatalf("name = %q group = %q", last.Name, last.Group)
 	}
 }
+
+func TestFormIdentitiesOnlyCycle(t *testing.T) {
+	m := debugModel()
+	m.loadHostIntoForm(nil)
+	m.focus = identitiesOnlyInputIndex
+	right := tea.KeyMsg{Type: tea.KeyRight}
+	left := tea.KeyMsg{Type: tea.KeyLeft}
+
+	m2, _ := m.updateForm(right)
+	got := m2.(model)
+	if v := got.inputs[identitiesOnlyInputIndex].Value(); v != "yes" {
+		t.Fatalf("right from empty = %q", v)
+	}
+	m3, _ := got.updateForm(right)
+	got = m3.(model)
+	if v := got.inputs[identitiesOnlyInputIndex].Value(); v != "no" {
+		t.Fatalf("right #2 = %q", v)
+	}
+	m4, _ := got.updateForm(right)
+	got = m4.(model)
+	if v := got.inputs[identitiesOnlyInputIndex].Value(); v != "" {
+		t.Fatalf("right #3 = %q", v)
+	}
+	m5, _ := got.updateForm(left)
+	got = m5.(model)
+	if v := got.inputs[identitiesOnlyInputIndex].Value(); v != "no" {
+		t.Fatalf("left from empty = %q", v)
+	}
+}
+
+func TestBuildHostFromFormIdentitiesOnly(t *testing.T) {
+	m := debugModel()
+	m.loadHostIntoForm(nil)
+	m.inputs[0].SetValue("web-9")
+	m.inputs[identitiesOnlyInputIndex].SetValue("YES")
+	h := m.buildHostFromForm()
+	if v := h.Get("IdentitiesOnly"); v != "yes" {
+		t.Fatalf("IdentitiesOnly = %q", v)
+	}
+	m.inputs[identitiesOnlyInputIndex].SetValue("")
+	if h = m.buildHostFromForm(); h.Get("IdentitiesOnly") != "" {
+		t.Fatalf("empty IdentitiesOnly = %q", h.Get("IdentitiesOnly"))
+	}
+}
+
+func TestFormProxyJumpCycleSkipsSelf(t *testing.T) {
+	m := debugModel()
+	m.moveCursor(3)
+	m2, _ := m.updateList(keyRunes('e'))
+	got := m2.(model)
+	if got.editing == nil || got.editing.Name != "web-1" {
+		t.Fatalf("editing = %v", got.editing)
+	}
+	got.focus = proxyJumpInputIndex
+	right := tea.KeyMsg{Type: tea.KeyRight}
+
+	m3, _ := got.updateForm(right)
+	final := m3.(model)
+	if v := final.inputs[proxyJumpInputIndex].Value(); v != "web-2" {
+		t.Fatalf("right from empty = %q, want web-2", v)
+	}
+	for i, want := range []string{"db-1", "lone", "web-2"} {
+		m4, _ := final.updateForm(right)
+		final = m4.(model)
+		if v := final.inputs[proxyJumpInputIndex].Value(); v != want {
+			t.Fatalf("right #%d = %q, want %q", i+1, v, want)
+		}
+	}
+}
+
+func TestFormProxyJumpSelfRejected(t *testing.T) {
+	m := debugModel()
+	m.moveCursor(3)
+	m2, _ := m.updateList(keyRunes('e'))
+	got := m2.(model)
+	got.inputs[proxyJumpInputIndex].SetValue("web-1")
+	m3, _ := got.updateForm(tea.KeyMsg{Type: tea.KeyCtrlS})
+	final := m3.(model)
+	if final.mode != modeForm || !final.isErr || final.msg == "" {
+		t.Fatalf("mode = %v isErr = %v msg = %q", final.mode, final.isErr, final.msg)
+	}
+	if final.cfg.Hosts[0].Get("ProxyJump") != "" {
+		t.Fatal("self ProxyJump should not be applied")
+	}
+}
+
+func TestBulkSharedIdentitiesOnly(t *testing.T) {
+	m := debugModel()
+	m.mode = modeBulk
+	m.loadBulkForm()
+	m.bulkInputs[bulkIdentitiesOnlyInputIndex].SetValue("yes")
+	m.bulkHosts.SetValue("n1 10.0.0.1\nn2 10.0.0.2")
+	if err := m.submitBulk(); err != nil {
+		t.Fatalf("submitBulk = %v", err)
+	}
+	for _, h := range m.cfg.Hosts[len(m.cfg.Hosts)-2:] {
+		if v := h.Get("IdentitiesOnly"); v != "yes" {
+			t.Fatalf("%s IdentitiesOnly = %q", h.Name, v)
+		}
+	}
+}
