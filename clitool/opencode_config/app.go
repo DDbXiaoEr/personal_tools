@@ -86,6 +86,7 @@ const (
 const (
 	provFieldID = iota
 	provFieldName
+	provFieldProtocol
 	provFieldNPM
 	provFieldBaseURL
 	provFieldAPIKey
@@ -419,7 +420,7 @@ func (m model) submitForm() (tea.Model, tea.Cmd) {
 		m.formKind = ""
 		if isNew && len(p.Models) == 0 && strings.TrimSpace(p.BaseURL) != "" {
 			m.setOK(T("已更新，正在拉取模型…", "updated, fetching models…"))
-			return m.beginFetch(id, p.BaseURL, p.APIKey, false)
+			return m.beginFetch(id, opencode.ProtocolForNPM(p.NPM), p.BaseURL, p.APIKey, false)
 		}
 		m.setOK(T("已更新，按 s 保存到文件", "Updated, press 's' to save to file"))
 		return m, nil
@@ -677,17 +678,31 @@ func (m *model) buildProviderForm() tea.Cmd {
 	if m.editingProvider != "" {
 		idField.readOnly = true
 	}
+	npm := p.NPM
+	if npm == "" && m.editingProvider == "" {
+		npm = opencode.NPMOpenAICompatible
+	}
+	protocol := opencode.ProtocolForNPM(npm)
+	protoIdx := 0
+	if protocol == opencode.ProtocolAnthropic {
+		protoIdx = 1
+	}
+	protocolField := newChoice("protocol", []string{opencode.ProtocolOpenAI, opencode.ProtocolAnthropic}, protoIdx)
+	protocolField.onChoice = func(f *form) {
+		f.fields[provFieldNPM].setText(opencode.NPMForProtocol(f.fields[provFieldProtocol].choiceValue()))
+	}
 	f := &form{title: title}
 	f.add(
 		idField,
 		newText("name", T("显示名称", "display name")),
-		newText("npm", "@ai-sdk/openai-compatible"),
+		protocolField,
+		newText("npm", opencode.NPMOpenAICompatible),
 		newText("baseURL", "https://api.example.com/v1"),
 		newText("apiKey", "{env:MY_API_KEY}"),
 		newButton(T("从 API 拉取模型", "Fetch models"), actionFetchModels),
 	)
 	f.fields[provFieldName].setText(p.Name)
-	f.fields[provFieldNPM].setText(p.NPM)
+	f.fields[provFieldNPM].setText(npm)
 	f.fields[provFieldBaseURL].setText(p.BaseURL)
 	f.fields[provFieldAPIKey].setText(p.APIKey)
 	cmd := f.focusFirst()
@@ -752,12 +767,13 @@ func (m model) startFetchModels(fromForm bool) (tea.Model, tea.Cmd) {
 		m.setErr(T("正在拉取模型，请稍候", "fetching models, please wait"))
 		return m, nil
 	}
-	var id, baseURL, apiKey string
+	var id, protocol, baseURL, apiKey string
 	if fromForm {
 		if m.formKind != "provider" {
 			return m, nil
 		}
 		id = m.form.fields[provFieldID].text()
+		protocol = opencode.ProtocolForNPM(m.form.fields[provFieldNPM].text())
 		baseURL = m.form.fields[provFieldBaseURL].text()
 		apiKey = m.form.fields[provFieldAPIKey].text()
 		if id == "" {
@@ -788,20 +804,20 @@ func (m model) startFetchModels(fromForm bool) (tea.Model, tea.Cmd) {
 			id = m.variantProvID
 		}
 		p := opencode.ParseProvider(id, m.cfg.Provider(id))
-		baseURL, apiKey = p.BaseURL, p.APIKey
+		protocol, baseURL, apiKey = opencode.ProtocolForNPM(p.NPM), p.BaseURL, p.APIKey
 	}
 	if strings.TrimSpace(baseURL) == "" {
 		m.setErr(T("请先填写 baseURL", "enter baseURL first"))
 		return m, nil
 	}
-	return m.beginFetch(id, baseURL, apiKey, fromForm)
+	return m.beginFetch(id, protocol, baseURL, apiKey, fromForm)
 }
 
-func (m model) beginFetch(id, baseURL, apiKey string, fromForm bool) (tea.Model, tea.Cmd) {
+func (m model) beginFetch(id, protocol, baseURL, apiKey string, fromForm bool) (tea.Model, tea.Cmd) {
 	m.fetching = true
 	m.setOK(T("正在从 API 拉取模型…", "fetching models from API…"))
 	return m, func() tea.Msg {
-		models, err := opencode.FetchModels(baseURL, apiKey)
+		models, err := opencode.FetchModelsForProtocol(protocol, baseURL, apiKey)
 		return modelsFetchedMsg{providerID: id, models: models, err: err, fromForm: fromForm}
 	}
 }
@@ -1658,6 +1674,7 @@ func (m model) helpView() string {
 			"  · 修改保存在内存中，按 s 写回文件（保留注释与未知字段）。\n"+
 			"  · 保存时会生成 <配置文件>.bak 备份。\n"+
 			"  · 编辑 provider/MCP 时名称不可修改（改名请删除后新增）。\n"+
+			"  · Provider 协议选择 openai / anthropic，会自动填入对应 npm 包（@ai-sdk/openai-compatible / @ai-sdk/anthropic）；npm 仍可手动修改。\n"+
 			"  · Provider 配好 baseURL 和 apiKey 后按 f（或表单按钮）从 /models 自动拉取模型；已有模型只补全空名称。\n"+
 			"  · 新增 Provider 且尚未配置模型时，ctrl+s 会自动拉取。apiKey 支持 {env:VAR}。\n"+
 			"  · Provider 按 v 管理 models.variants；options 每行 KEY=value，JSON 值原样保留。\n"+
@@ -1668,6 +1685,7 @@ func (m model) helpView() string {
 			"  · Edits are kept in memory; press 's' to write back to the file (comments and unknown fields are preserved).\n"+
 			"  · Saving creates a <config file>.bak backup.\n"+
 			"  · Names are not editable when editing a provider/MCP (delete and re-add to rename).\n"+
+			"  · Pick protocol openai / anthropic to fill the matching npm package (@ai-sdk/openai-compatible / @ai-sdk/anthropic); npm can still be edited manually.\n"+
 			"  · After setting baseURL and apiKey on a Provider, press 'f' (or the form button) to fetch models from /models; existing models only get empty names filled.\n"+
 			"  · Adding a Provider with no models yet, ctrl+s fetches automatically. apiKey supports {env:VAR}.\n"+
 			"  · Press 'v' on a Provider to manage models.variants; one KEY=value per line in options, JSON values kept as-is.\n"+

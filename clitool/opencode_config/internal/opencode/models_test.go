@@ -125,6 +125,51 @@ func TestFetchModels(t *testing.T) {
 	}
 }
 
+func TestFetchModelsAnthropic(t *testing.T) {
+	var gotAPIKey, gotVersion, gotAuth, gotPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAPIKey = r.Header.Get("x-api-key")
+		gotVersion = r.Header.Get("anthropic-version")
+		gotAuth = r.Header.Get("Authorization")
+		gotPath = r.URL.Path
+		io.WriteString(w, `{"data":[{"id":"claude-sonnet-4","display_name":"Claude Sonnet 4"}]}`)
+	}))
+	defer srv.Close()
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	models, err := fetchModelsForProtocol(client, ProtocolAnthropic, srv.URL+"/v1", "sk-ant")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotAPIKey != "sk-ant" || gotVersion != "2023-06-01" || gotAuth != "" {
+		t.Errorf("headers: x-api-key=%q version=%q auth=%q", gotAPIKey, gotVersion, gotAuth)
+	}
+	if gotPath != "/v1/models" {
+		t.Errorf("path = %q", gotPath)
+	}
+	if len(models) != 1 || models[0].ID != "claude-sonnet-4" || models[0].Name != "Claude Sonnet 4" {
+		t.Fatalf("models = %+v", models)
+	}
+}
+
+func TestProtocolNPMMapping(t *testing.T) {
+	if got := NPMForProtocol(ProtocolOpenAI); got != NPMOpenAICompatible {
+		t.Errorf("openai npm = %q", got)
+	}
+	if got := NPMForProtocol(ProtocolAnthropic); got != NPMAnthropic {
+		t.Errorf("anthropic npm = %q", got)
+	}
+	if got := ProtocolForNPM(NPMOpenAICompatible); got != ProtocolOpenAI {
+		t.Errorf("npm openai protocol = %q", got)
+	}
+	if got := ProtocolForNPM(NPMAnthropic); got != ProtocolAnthropic {
+		t.Errorf("npm anthropic protocol = %q", got)
+	}
+	if got := ProtocolForNPM("@ai-sdk/openai"); got != ProtocolOpenAI {
+		t.Errorf("custom openai protocol = %q", got)
+	}
+}
+
 func TestFetchModelsHTTPError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"nope"}`, http.StatusUnauthorized)

@@ -6,6 +6,32 @@ import (
 	"strings"
 )
 
+const (
+	ProtocolOpenAI    = "openai"
+	ProtocolAnthropic = "anthropic"
+)
+
+const (
+	NPMOpenAICompatible = "@ai-sdk/openai-compatible"
+	NPMAnthropic        = "@ai-sdk/anthropic"
+)
+
+// NPMForProtocol maps the selected provider protocol to its opencode npm package.
+func NPMForProtocol(protocol string) string {
+	if protocol == ProtocolAnthropic {
+		return NPMAnthropic
+	}
+	return NPMOpenAICompatible
+}
+
+// ProtocolForNPM infers the provider protocol from its npm package.
+func ProtocolForNPM(npm string) string {
+	if strings.Contains(strings.ToLower(npm), "anthropic") {
+		return ProtocolAnthropic
+	}
+	return ProtocolOpenAI
+}
+
 // Provider is an editable view over a provider config entry. Unknown keys are
 // preserved on Encode.
 type Provider struct {

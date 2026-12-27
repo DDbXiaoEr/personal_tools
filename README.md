@@ -214,7 +214,7 @@ shellman -dir /custom
 opencode 配置管理 TUI 工具，基于 Bubble Tea 构建。用于管理全局或项目的 `opencode.json`，写回时保留注释、键顺序和未编辑字段。
 
 **功能：**
-- **Provider**：增删改自定义 provider（`id` / `name` / `npm` / `options.baseURL` / `options.apiKey`）。配好 `baseURL` 和 `apiKey` 后按 `f`（或表单「从 API 拉取模型」）请求 OpenAI 兼容的 `/models` 并写入 `provider.models`；已有模型只补全空名称，variants 原样保留。新增且尚未配置模型时，`ctrl+s` 会自动拉取。`apiKey` 支持 `{env:VAR}`。按 `v` 管理 `models.variants`（`disabled` 与每行 `KEY=value` 的 options）；未在表单中暴露的键（如 `blacklist`）原样保留。
+- **Provider**：增删改自定义 provider（`id` / `name` / `protocol` / `npm` / `options.baseURL` / `options.apiKey`）。协议可选 `openai` 或 `anthropic`，分别填入 npm 包 `@ai-sdk/openai-compatible` / `@ai-sdk/anthropic`（`npm` 仍可手动修改并保留原值）。配好 `baseURL` 和 `apiKey` 后按 `f`（或表单「从 API 拉取模型」）请求对应协议的 `/models` 并写入 `provider.models`；已有模型只补全空名称，variants 原样保留。新增且尚未配置模型时，`ctrl+s` 会自动拉取。`apiKey` 支持 `{env:VAR}`。按 `v` 管理 `models.variants`（`disabled` 与每行 `KEY=value` 的 options）；未在表单中暴露的键（如 `blacklist`）原样保留。
 - **MCP**：管理 `local` / `remote` 两类 server。local 的 `command` 每行一个参数（例如 `sshtool`），可浏览可执行文件；另有 `environment`、`cwd`。remote 覆盖 `url`、`headers`、`oauth`。共用 `timeout`、`enabled`，列表中按空格快速启停。
 - **Skills**：浏览全局 `~/.config/opencode/skills/*/SKILL.md`，校验 frontmatter（`name` / `description`）；按 `a` 从 zip URI 下载并解压到指定目录名，按 `d` 删除技能目录。
 - **配置来源**：默认全局配置，按 `o` 可切换到从当前目录向上查找到的项目 `opencode.json`。

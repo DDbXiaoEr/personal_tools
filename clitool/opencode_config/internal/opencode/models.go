@@ -70,7 +70,16 @@ func FetchModels(baseURL, apiKey string) ([]RemoteModel, error) {
 	return fetchModels(modelsHTTPClient, baseURL, apiKey)
 }
 
+// FetchModelsForProtocol lists models using the auth headers for protocol.
+func FetchModelsForProtocol(protocol, baseURL, apiKey string) ([]RemoteModel, error) {
+	return fetchModelsForProtocol(modelsHTTPClient, protocol, baseURL, apiKey)
+}
+
 func fetchModels(client *http.Client, baseURL, apiKey string) ([]RemoteModel, error) {
+	return fetchModelsForProtocol(client, ProtocolOpenAI, baseURL, apiKey)
+}
+
+func fetchModelsForProtocol(client *http.Client, protocol, baseURL, apiKey string) ([]RemoteModel, error) {
 	endpoint, err := ModelsURL(baseURL)
 	if err != nil {
 		return nil, err
@@ -83,7 +92,12 @@ func fetchModels(client *http.Client, baseURL, apiKey string) ([]RemoteModel, er
 	if err != nil {
 		return nil, err
 	}
-	if key != "" {
+	if protocol == ProtocolAnthropic {
+		if key != "" {
+			req.Header.Set("x-api-key", key)
+		}
+		req.Header.Set("anthropic-version", "2023-06-01")
+	} else if key != "" {
 		if strings.HasPrefix(strings.ToLower(key), "bearer ") {
 			req.Header.Set("Authorization", key)
 		} else {

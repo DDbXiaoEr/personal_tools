@@ -3,6 +3,8 @@ package main
 import (
 	"reflect"
 	"testing"
+
+	"occonfig/internal/opencode"
 )
 
 func TestApplyPickedFileKeepsArgs(t *testing.T) {
@@ -93,6 +95,34 @@ func TestMCPTypeHidesCommandFields(t *testing.T) {
 	}
 	if f.fields[mcpFieldURL].hidden || f.fields[mcpFieldHeaders].hidden {
 		t.Fatal("remote should show url/headers")
+	}
+}
+
+func TestProviderProtocolSelectsNPM(t *testing.T) {
+	m := &model{}
+	m.buildProviderForm()
+	if got := m.form.fields[provFieldProtocol].choiceValue(); got != opencode.ProtocolOpenAI {
+		t.Fatalf("default protocol = %q", got)
+	}
+	if got := m.form.fields[provFieldNPM].text(); got != opencode.NPMOpenAICompatible {
+		t.Fatalf("default npm = %q", got)
+	}
+	fld := m.form.fields[provFieldProtocol]
+	fld.choice = 1
+	fld.onChoice(&m.form)
+	if got := m.form.fields[provFieldNPM].text(); got != opencode.NPMAnthropic {
+		t.Fatalf("anthropic npm = %q", got)
+	}
+}
+
+func TestProviderFormPreservesCustomNPM(t *testing.T) {
+	m := &model{editingProvider: "x", editingProviderRaw: []byte(`{"npm":"@ai-sdk/openai"}`)}
+	m.buildProviderForm()
+	if got := m.form.fields[provFieldProtocol].choiceValue(); got != opencode.ProtocolOpenAI {
+		t.Fatalf("protocol = %q", got)
+	}
+	if got := m.form.fields[provFieldNPM].text(); got != "@ai-sdk/openai" {
+		t.Fatalf("custom npm = %q", got)
 	}
 }
 
