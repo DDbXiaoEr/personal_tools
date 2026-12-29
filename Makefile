@@ -29,6 +29,7 @@ $(eval $(call cli,viewcsv_xlsx,clitool/viewcsv_xlsx,viewcsv_xlsx,viewcsv_xlsx,$(
 $(eval $(call cli,occonfig,clitool/opencode_config,occonfig,occonfig,$(STRIP)))
 $(eval $(call cli,shellman,clitool/shell_rc_manage,shellman,shellman,$(STRIP)))
 $(eval $(call cli,ansibleman,clitool/ansible_inventory,ansibleman,ansiman,$(STRIP)))
+$(eval $(call cli,hosts_manage,clitool/hosts_manage,hosts_manage,hosts_manage,$(STRIP)))
 $(eval $(call cli,mtlsproxy,clitool/mtls_proxy,mtlsproxy,mtlsproxy,$(STRIP)))
 
 .PHONY: linux-ansiman linux-ansiman-en
@@ -53,16 +54,17 @@ $(eval $(call i18n,viewcsv_xlsx,clitool/viewcsv_xlsx,viewcsv_xlsx,-ldflags "-s -
 $(eval $(call i18n,occonfig,clitool/opencode_config,occonfig,-ldflags "-s -w -X main.lang=en -X occonfig/internal/opencode.lang=en -X occonfig/internal/skill.lang=en"))
 $(eval $(call i18n,shellman,clitool/shell_rc_manage,shellman,-ldflags "-s -w -X main.lang=en"))
 $(eval $(call i18n,ansibleman,clitool/ansible_inventory,ansibleman,-ldflags "-s -w -X main.lang=en -X ansiman/internal/inventory.lang=en"))
+$(eval $(call i18n,hosts_manage,clitool/hosts_manage,hosts_manage,-ldflags "-s -w -X main.lang=en -X hosts-manage/internal/hosts.lang=en"))
 $(eval $(call i18n,mtlsproxy,clitool/mtls_proxy,mtlsproxy,-ldflags "-s -w -X main.lang=en -X mtlsproxy/internal/mtls.lang=en"))
 
-build-zhcn: build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-mtlsproxy
+build-zhcn: build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-hosts_manage build-mtlsproxy
 
-build-en: build-sshman-en build-viewcsv_xlsx-en build-occonfig-en build-shellman-en build-ansibleman-en build-mtlsproxy-en
+build-en: build-sshman-en build-viewcsv_xlsx-en build-occonfig-en build-shellman-en build-ansibleman-en build-hosts_manage-en build-mtlsproxy-en
 
-build-clitool: build-markdown2pdf build-docx2markdown build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-mtlsproxy
+build-clitool: build-markdown2pdf build-docx2markdown build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-hosts_manage build-mtlsproxy
 
-linux-clitool: linux-markdown2pdf linux-docx2markdown linux-sshman linux-viewcsv_xlsx linux-occonfig linux-shellman linux-ansiman linux-mtlsproxy \
-	linux-sshman-en linux-viewcsv_xlsx-en linux-occonfig-en linux-shellman-en linux-ansibleman-en linux-mtlsproxy-en
+linux-clitool: linux-markdown2pdf linux-docx2markdown linux-sshman linux-viewcsv_xlsx linux-occonfig linux-shellman linux-ansiman linux-hosts_manage linux-mtlsproxy \
+	linux-sshman-en linux-viewcsv_xlsx-en linux-occonfig-en linux-shellman-en linux-ansibleman-en linux-hosts_manage-en linux-mtlsproxy-en
 
 # $(call mcp,target,pkg)
 define mcp

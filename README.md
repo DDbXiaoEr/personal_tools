@@ -16,6 +16,7 @@ my-tools/
 │   ├── opencode_config/  # opencode 配置管理 TUI
 │   ├── shell_rc_manage/  # shell 别名 / 环境变量 / 函数 TUI
 │   ├── ansible_inventory/# Ansible 清单管理 TUI
+│   ├── hosts_manage/     # hosts 分组管理 TUI
 │   └── mtls_proxy/       # mTLS 代理 / 证书验证
 └── mcptool/              # MCP 工具
     ├── cmd/sshtool/      # SSH MCP Server
@@ -288,6 +289,55 @@ ansiman -file ./inventory.yml
 表单中 `tab` 切字段，`ctrl+s` 应用，`esc` 取消。主机额外变量与子组用 textarea，每行一条。
 
 > 保存时会生成 `<清单文件>.bak` 备份。写回保持原格式（INI 或 YAML）。删除组时，组内主机移到 `ungrouped`。改名请删除后新增。
+
+### hosts_manage
+
+本机 hosts 文件管理 TUI，基于 Bubble Tea 构建。按分组管理 hosts 条目，只有启用的分组会写入系统 hosts 文件。
+
+**文件约定：**
+
+| 文件 | 内容 |
+|------|------|
+| `~/.config/hosts_manage/hosts.json` | 分组与条目配置（`-config` 可改） |
+| `/etc/hosts` | 系统 hosts 文件（`-hosts` 可改） |
+
+写入 `/etc/hosts` 时只会维护一个托管区块，区块外原有内容原样保留：
+
+```text
+# >>> hosts_manage >>>
+# ===== local =====
+127.0.0.1 foo.local  # 备注
+# <<< hosts_manage <<<
+```
+
+```bash
+# 使用（默认配置 ~/.config/hosts_manage/hosts.json，目标 /etc/hosts）
+hosts_manage
+
+# 指定配置与 hosts 文件
+hosts_manage -config ./hosts.json -hosts ./hosts
+```
+
+**快捷键：**
+
+| 按键 | 说明 |
+|------|------|
+| `1` / `2` | 切换 分组 / 条目 |
+| `tab` / `shift+tab` | 切换标签页 |
+| `↑` `↓` / `j` `k` | 移动光标 |
+| `g` / `home`、`G` / `end` | 跳到首/末 |
+| `space` | 分组页：启用 / 禁用当前分组 |
+| `a` | 新增分组 / 条目 |
+| `enter` / `e` | 编辑分组 / 条目 |
+| `d` / `delete` | 删除（需确认；删除分组会同时删除组内条目） |
+| `s` | 保存配置并更新 hosts |
+| `r` | 从文件重载 |
+| `?` | 帮助 |
+| `q` | 退出 |
+
+表单中 `tab` 切字段，`ctrl+s` 应用，`esc` 取消。条目格式为 IP + 主机名（多个主机名用空格分隔）+ 可选备注；编辑分组时名称只读，改名请删除后新增。
+
+> 保存时会先生成 `<配置>.bak` 和 `<hosts>.bak` 备份，再写入配置与 hosts。禁用分组不会写入 hosts；写入 `/etc/hosts` 需要相应权限（权限不足时会报错，可用 `-hosts` 指定可写文件测试）。
 
 ### mtlsproxy
 

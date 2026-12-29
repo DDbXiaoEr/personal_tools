@@ -16,6 +16,7 @@ my-tools/
 │   ├── opencode_config/  # opencode config manager TUI
 │   ├── shell_rc_manage/  # shell alias / env / function TUI
 │   ├── ansible_inventory/# Ansible inventory manager TUI
+│   ├── hosts_manage/     # hosts group manager TUI
 │   └── mtls_proxy/       # mTLS proxy / certificate checker
 └── mcptool/              # MCP tools
     ├── cmd/sshtool/      # SSH MCP Server
@@ -288,6 +289,55 @@ ansiman -file ./inventory.yml
 In forms: `tab` moves fields, `ctrl+s` applies, `esc` cancels. Extra host vars and child groups use a textarea, one item per line.
 
 > Saving writes a `<inventory>.bak` backup and keeps the original format (INI or YAML). Deleting a group moves its hosts to `ungrouped`. Rename by deleting and adding.
+
+### hosts_manage
+
+TUI for managing the local hosts file, built with Bubble Tea. Entries are organized in groups; only enabled groups are written to the system hosts file.
+
+**Files:**
+
+| File | Content |
+|------|---------|
+| `~/.config/hosts_manage/hosts.json` | groups and entries config (`-config` to override) |
+| `/etc/hosts` | system hosts file (`-hosts` to override) |
+
+Only a managed block inside `/etc/hosts` is maintained; content outside it is preserved verbatim:
+
+```text
+# >>> hosts_manage >>>
+# ===== local =====
+127.0.0.1 foo.local  # comment
+# <<< hosts_manage <<<
+```
+
+```bash
+# Usage (defaults: ~/.config/hosts_manage/hosts.json and /etc/hosts)
+hosts_manage
+
+# Custom config and hosts file
+hosts_manage -config ./hosts.json -hosts ./hosts
+```
+
+**Keybindings:**
+
+| Key | Action |
+|-----|--------|
+| `1` / `2` | Switch Groups / Entries |
+| `tab` / `shift+tab` | Switch tabs |
+| `↑` `↓` / `j` `k` | Move cursor |
+| `g` / `home`, `G` / `end` | Jump to first / last |
+| `space` | Groups tab: enable / disable the current group |
+| `a` | Add group / entry |
+| `enter` / `e` | Edit group / entry |
+| `d` / `delete` | Delete (with confirmation; deleting a group removes its entries) |
+| `s` | Save config and update hosts |
+| `r` | Reload from disk |
+| `?` | Help |
+| `q` | Quit |
+
+In forms: `tab` moves fields, `ctrl+s` applies, `esc` cancels. An entry is IP + hostnames (space-separated) + optional comment; the group name is read-only when editing (rename by delete and add).
+
+> Saving writes `<config>.bak` and `<hosts>.bak` backups before updating both files. Disabled groups are not written to hosts; writing `/etc/hosts` requires appropriate permissions (use `-hosts` for a writable file when testing).
 
 ### mtlsproxy
 
