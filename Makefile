@@ -9,13 +9,13 @@ build: build-markdown2pdf build-docx2markdown build-zhcn build-en build-mcptool
 
 linux: linux-clitool linux-mcptool
 
-# $(call cli,target,dir,bin,linux_bin,flags)
+# $(call cli,target,dir,bin,linux_bin,flags,build_env)
 define cli
 .PHONY: build-$(1) linux-$(1)
 build-$(1):
 	@echo "Building $(3)..."
 	@mkdir -p $(BIN_DIR)/clitool
-	go -C $(2) build $(5) -o $$$$(pwd)/$(BIN_DIR)/clitool/$(3) .
+	$(6) go -C $(2) build $(5) -o $$$$(pwd)/$(BIN_DIR)/clitool/$(3) .
 linux-$(1):
 	@echo "Building $(4) for Linux..."
 	@mkdir -p $(BIN_DIR)/clitool
@@ -29,20 +29,20 @@ $(eval $(call cli,viewcsv_xlsx,clitool/viewcsv_xlsx,viewcsv_xlsx,viewcsv_xlsx,$(
 $(eval $(call cli,occonfig,clitool/opencode_config,occonfig,occonfig,$(STRIP)))
 $(eval $(call cli,shellman,clitool/shell_rc_manage,shellman,shellman,$(STRIP)))
 $(eval $(call cli,ansibleman,clitool/ansible_inventory,ansibleman,ansiman,$(STRIP)))
-$(eval $(call cli,hosts_manage,clitool/hosts_manage,hosts_manage,hosts_manage,$(STRIP)))
+$(eval $(call cli,hosts_manage,clitool/hosts_manage,hosts_manage,hosts_manage,$(STRIP),GOOS=linux GOARCH=amd64))
 $(eval $(call cli,mtlsproxy,clitool/mtls_proxy,mtlsproxy,mtlsproxy,$(STRIP)))
 
 .PHONY: linux-ansiman linux-ansiman-en
 linux-ansiman: linux-ansibleman
 linux-ansiman-en: linux-ansibleman-en
 
-# $(call i18n,tool_target,dir,bin,en_ldflags)
+# $(call i18n,tool_target,dir,bin,en_ldflags,build_env)
 define i18n
 .PHONY: build-$(1)-en linux-$(1)-en
 build-$(1)-en:
 	@echo "Building $(3)-en..."
 	@mkdir -p $(BIN_DIR)/clitool
-	go -C $(2) build $(4) -o $$$$(pwd)/$(BIN_DIR)/clitool/$(3)-en .
+	$(5) go -C $(2) build $(4) -o $$$$(pwd)/$(BIN_DIR)/clitool/$(3)-en .
 linux-$(1)-en:
 	@echo "Building $(3)-en for Linux..."
 	@mkdir -p $(BIN_DIR)/clitool
@@ -54,7 +54,7 @@ $(eval $(call i18n,viewcsv_xlsx,clitool/viewcsv_xlsx,viewcsv_xlsx,-ldflags "-s -
 $(eval $(call i18n,occonfig,clitool/opencode_config,occonfig,-ldflags "-s -w -X main.lang=en -X occonfig/internal/opencode.lang=en -X occonfig/internal/skill.lang=en"))
 $(eval $(call i18n,shellman,clitool/shell_rc_manage,shellman,-ldflags "-s -w -X main.lang=en"))
 $(eval $(call i18n,ansibleman,clitool/ansible_inventory,ansibleman,-ldflags "-s -w -X main.lang=en -X ansiman/internal/inventory.lang=en"))
-$(eval $(call i18n,hosts_manage,clitool/hosts_manage,hosts_manage,-ldflags "-s -w -X main.lang=en -X hosts-manage/internal/hosts.lang=en"))
+$(eval $(call i18n,hosts_manage,clitool/hosts_manage,hosts_manage,-ldflags "-s -w -X main.lang=en -X hosts-manage/internal/hosts.lang=en",GOOS=linux GOARCH=amd64))
 $(eval $(call i18n,mtlsproxy,clitool/mtls_proxy,mtlsproxy,-ldflags "-s -w -X main.lang=en -X mtlsproxy/internal/mtls.lang=en"))
 
 build-zhcn: build-sshman build-viewcsv_xlsx build-occonfig build-shellman build-ansibleman build-hosts_manage build-mtlsproxy
