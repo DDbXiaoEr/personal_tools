@@ -588,3 +588,7 @@ TUI tools are bilingual with the language selected at link time: the default (`m
 
 - Go 1.26+ (required by markdown2pdf, docx2markdown, occonfig)
 - Chrome/Chromium (required by markdown2pdf)
+
+## License
+
+This project is licensed under the [WTFPL](LICENSE) (Do What The Fuck You Want To Public License).

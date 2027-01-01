@@ -588,3 +588,7 @@ TUI 工具文案为中英双语，编译期选择：默认（`make` / `make buil
 
 - Go 1.26+（markdown2pdf、docx2markdown、occonfig 需要）
 - Chrome/Chromium (markdown2pdf 需要)
+
+## 开源协议
+
+本项目采用 [WTFPL](LICENSE)（Do What The Fuck You Want To Public License）协议。
